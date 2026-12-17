@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Noctalia Launcher
+Exec=/usr/bin/noctalia msg panel-toggle launcher
+NoDisplay=true
+StartupNotify=false

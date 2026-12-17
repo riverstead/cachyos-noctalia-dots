@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Noctalia Clipboard
+Exec=/usr/bin/noctalia msg panel-toggle clipboard
+NoDisplay=true
+StartupNotify=false

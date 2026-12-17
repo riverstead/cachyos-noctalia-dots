@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync Matugen dynamic colors and Noctalia palette from active wallpaper
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/wallpaper-sync

@@ -1,0 +1,14 @@
+[Unit]
+Description=Noctalia Wayland shell (KDE Plasma 6)
+Documentation=https://github.com/noctalia-dev/noctalia
+PartOf=plasma-workspace-wayland.target graphical-session.target
+After=plasma-kwin_wayland.service plasma-plasmashell.service
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/noctalia
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=plasma-workspace-wayland.target

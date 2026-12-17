@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch KDE Plasma wallpaper changes and auto-sync Matugen colors
+
+[Path]
+PathChanged=%h/.local/state/noctalia/settings.toml
+PathChanged=%h/.config/plasma-org.kde.plasma.desktop-appletsrc
+
+[Install]
+WantedBy=default.target

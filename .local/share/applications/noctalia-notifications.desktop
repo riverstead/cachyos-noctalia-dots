@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Noctalia Notifications
+Exec=/usr/bin/noctalia msg panel-toggle control-center notifications
+NoDisplay=true
+StartupNotify=false

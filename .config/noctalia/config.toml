@@ -1,0 +1,285 @@
+# ============================================================================
+# Noctalia Configuration — Frosted Glass + Dynamic Material You (KWin)
+# Tip: Click the Noctalia Settings icon on the top bar to customize visually!
+# ============================================================================
+
+[theme]
+mode = "dark"
+pure_black_dark = false
+source = "custom"
+custom_palette = "Vagabond-Ink"
+wallpaper_scheme = "m3-tonal-spot"
+
+[theme.templates]
+builtin_ids = ["luciole"]
+
+[backdrop]
+enabled = true
+blur_intensity = 0.0
+tint_intensity = 0.55
+
+# ============================================================================
+# Shell Surfaces, Popups, Launcher & Control Center — Crisp Solid Obsidian UI
+# ============================================================================
+[shell]
+corner_radius_scale = 1.15
+button_borders = false
+card_borders = true
+input_borders = true
+popup_borders = true
+popup_shadows = true
+settings_window_translucent = false
+show_location = false
+
+[shell.animation]
+enabled = true
+speed = 1.0
+
+[shell.shadow]
+alpha = 0.45
+direction = "down"
+
+[shell.panel]
+transparency_mode = "solid"
+borders = true
+border_color = "outline_variant"
+border_width = 1.0
+shadow = true
+list_item_background = false
+floating_offset = 10
+launcher_placement = "floating"
+launcher_position = "center"
+control_center_placement = "floating"
+control_center_position = "auto"
+session_placement = "floating"
+session_position = "auto"
+wallpaper_placement = "floating"
+wallpaper_position = "auto"
+clipboard_placement = "floating"
+clipboard_position = "center"
+
+[shell.launcher]
+layout = "simple"
+search_position = "top"
+compact = true
+width = 580
+show_app_origin_indicator = false
+
+[control_center]
+sidebar = "compact"
+sidebar_section = "compact"
+width = 710
+hidden_tabs = ["system", "weather", "calendar"]
+show_avatar_border = false
+show_shortcut_labels = true
+
+[control_center.media]
+show_visualizer = true
+
+[weather]
+enabled = false
+
+[notification]
+background_opacity = 0.88
+border = true
+border_color = "outline_variant"
+border_width = 1.0
+
+[osd]
+background_opacity = 0.88
+border = true
+border_color = "outline_variant"
+border_width = 1.0
+
+[wallpaper]
+enabled = true
+directory = "~/Pictures/Wallpapers"
+fill_mode = "crop"
+transition = ["fade", "disc"]
+transition_duration = 700.0
+
+# Set your default wallpaper path below (or pick one via Noctalia wallpaper icon)
+[wallpaper.default]
+path = ""
+
+# ============================================================================
+# Bottom Dock — Floating Frosted OLED Dock with macOS-Style Magnification
+# ============================================================================
+[dock]
+enabled = true
+position = "bottom"
+margin_edge = 10
+margin_ends = 0
+radius = 18
+radius_top_left = 18
+radius_top_right = 18
+radius_bottom_left = 18
+radius_bottom_right = 18
+concave_edge_corners = false
+background_opacity = 0.78
+compositor_blur = true
+border = "outline_variant"
+border_width = 0.75
+shadow = true
+icon_size = 36
+icon_saturation = 0.78
+icon_shadow = true
+item_spacing = 8
+cross_axis_padding = 8
+main_axis_padding = 14
+magnification = true
+magnification_scale = 1.32
+show_running = true
+show_dots = true
+show_instance_count = false
+auto_hide = true
+smart_auto_hide = true
+auto_hide_reveal_delay_ms = 120
+reserve_space = false
+# Replace/add desktop IDs for the apps you want pinned to the dock
+pinned = [
+  "dev.noctalia.luciole",
+  "com.mitchellh.ghostty",
+]
+
+# ============================================================================
+# Top Bar — Floating Sumi-Ink Islands (Zero Horizontal Seam Over Black Canvas)
+# ============================================================================
+[bar.default]
+position = "top"
+thickness = 32
+margin_edge = 2
+margin_ends = 8
+padding = 4
+widget_spacing = 8
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+concave_edge_corners = false
+background_opacity = 0.0
+compositor_blur = false
+border = "outline_variant"
+border_width = 0.0
+shadow = false
+font_weight = 500
+hover_highlight = true
+
+# Floating obsidian pill capsules with whisper-thin rim
+capsule = true
+capsule_fill = "surface_container"
+capsule_opacity = 0.86
+capsule_padding = 11.0
+capsule_thickness = 0.88
+capsule_border_width = 0.75
+
+start = ["group:quick_start", "workspaces", "media"]
+center = ["clock"]
+end = ["group:utilities", "group:hardware", "group:system"]
+
+[[bar.default.capsule_group]]
+id = "quick_start"
+members = ["launcher", "wallpaper"]
+fill = "surface_container"
+opacity = 0.86
+border_width = 0.75
+
+[[bar.default.capsule_group]]
+id = "utilities"
+members = ["tray", "clipboard", "notifications"]
+fill = "surface_container"
+opacity = 0.86
+border_width = 0.75
+accordion = true
+accordion_direction = "start"
+
+[[bar.default.capsule_group]]
+id = "hardware"
+members = ["network", "bluetooth", "volume", "brightness", "battery"]
+fill = "surface_container"
+opacity = 0.86
+border_width = 0.75
+
+[[bar.default.capsule_group]]
+id = "system"
+members = ["control-center", "session"]
+fill = "surface_container"
+opacity = 0.86
+border_width = 0.75
+
+# --- Individual Widget Tuning -----------------------------------------------
+[widget.launcher]
+type = "launcher"
+custom_image = "/usr/share/icons/hicolor/scalable/apps/org.cachyos.hello.svg"
+custom_image_colorize = true
+
+[widget.clock]
+type = "clock"
+format = "{:%a %d %b  ·  %H:%M}"
+
+[widget.media]
+type = "media"
+hide_when_no_media = true
+circular_album_art = true
+rotate_album_art = true
+show_progress = false
+title_scroll = "while_playing"
+art_size = 18.0
+max_length = 260.0
+min_length = 80.0
+
+[widget.network]
+type = "network"
+show_label = false
+show_vpn_label = false
+
+[widget.volume]
+type = "volume"
+show_label = false
+hide_label_when_muted = true
+
+[widget.brightness]
+type = "brightness"
+show_label = false
+
+[widget.battery]
+type = "battery"
+show_label = true
+
+# Use KDE Plasma's native session shutdown/logout commands so KWin exits cleanly
+# (prevents zombie kwin_wayland sessions that freeze when logging back in!)
+[[shell.session.actions]]
+action = "lock"
+command = "loginctl lock-session"
+enabled = true
+shortcut = "1"
+variant = "default"
+
+[[shell.session.actions]]
+action = "logout"
+command = "qdbus6 org.kde.Shutdown /Shutdown logout"
+enabled = true
+shortcut = "2"
+variant = "default"
+
+[[shell.session.actions]]
+action = "lock_and_suspend"
+command = "systemctl suspend"
+enabled = true
+shortcut = "3"
+variant = "default"
+
+[[shell.session.actions]]
+action = "reboot"
+command = "qdbus6 org.kde.Shutdown /Shutdown logoutAndReboot"
+enabled = true
+shortcut = "4"
+variant = "default"
+
+[[shell.session.actions]]
+action = "shutdown"
+command = "qdbus6 org.kde.Shutdown /Shutdown logoutAndShutdown"
+enabled = true
+shortcut = "5"
+variant = "destructive"

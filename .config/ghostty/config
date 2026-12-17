@@ -1,0 +1,48 @@
+# ============================================================================
+# Ghostty Config — Dynamic Material You (Matugen) + Live GLSL Cursor Shaders
+# ============================================================================
+
+# --- Typography -------------------------------------------------------------
+font-family = JetBrainsMono Nerd Font Mono
+font-size = 11.5
+adjust-cell-height = 12%
+
+# --- Glass Transparency, Padding & Chrome -----------------------------------
+window-width = 98
+window-height = 26
+background-opacity = 0.86
+background-blur = false
+window-padding-x = 16
+window-padding-y = 14
+window-padding-balance = true
+window-decoration = auto
+confirm-close-surface = false
+unfocused-split-opacity = 0.78
+
+# --- Cursor & GPU Shaders ---------------------------------------------------
+cursor-style = block
+cursor-style-blink = true
+shell-integration = fish
+shell-integration-features = no-cursor,sudo,title
+custom-shader-animation = true
+
+# --- Scroll & Clipboard Ergonomics ------------------------------------------
+scrollback-limit-lines = 50000
+mouse-hide-while-typing = true
+copy-on-select = clipboard
+
+# --- Keybindings (splits, tabs, reload) -------------------------------------
+keybind = ctrl+shift+t=new_tab
+keybind = alt+shift+d=new_split:right
+keybind = alt+shift+e=new_split:down
+keybind = alt+left=goto_split:left
+keybind = alt+right=goto_split:right
+keybind = alt+up=goto_split:top
+keybind = alt+down=goto_split:bottom
+keybind = ctrl+shift+z=toggle_split_zoom
+keybind = ctrl+shift+w=close_surface
+keybind = ctrl+shift+f5=reload_config
+
+# --- Dynamic Matugen Palette & Active GLSL Shader ---------------------------
+config-file = colors-matugen
+config-file = shader-active

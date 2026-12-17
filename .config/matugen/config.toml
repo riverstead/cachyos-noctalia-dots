@@ -1,0 +1,48 @@
+# Dynamic Material You Pipeline (Matugen 4.x)
+# Triggered automatically by ~/.local/bin/wallpaper-sync on wallpaper changes.
+
+[config]
+caching = false
+
+[templates.kde_colors]
+input_path = "~/.config/matugen/templates/kde-colors.colors"
+output_path = "~/.local/share/color-schemes/MatugenDynamic.colors"
+
+[templates.ghostty]
+input_path = "~/.config/matugen/templates/ghostty-colors"
+output_path = "~/.config/ghostty/colors-matugen"
+post_hook = "pkill -SIGUSR2 ghostty 2>/dev/null || true"
+
+[templates.starship]
+input_path = "~/.config/matugen/templates/starship.toml"
+output_path = "~/.config/starship.toml"
+
+[templates.fish]
+input_path = "~/.config/matugen/templates/fish-colors.fish"
+output_path = "~/.config/fish/conf.d/99-matugen-colors.fish"
+
+[templates.fastfetch]
+input_path = "~/.config/matugen/templates/fastfetch.jsonc"
+output_path = "~/.config/fastfetch/config.jsonc"
+
+[templates.btop]
+input_path = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/matugen.theme"
+
+[templates.cava]
+input_path = "~/.config/matugen/templates/cava-config"
+output_path = "~/.config/cava/config"
+post_hook = "pkill -SIGUSR2 cava 2>/dev/null || true"
+
+[templates.yazi]
+input_path = "~/.config/matugen/templates/yazi-theme.toml"
+output_path = "~/.config/yazi/theme.toml"
+
+# --- Optional templates (uncomment if you use Zed or Zen Browser) -----------
+# [templates.zed]
+# input_path = "~/.config/matugen/templates/zed-theme.json"
+# output_path = "~/.config/zed/themes/matugen-dynamic.json"
+
+# [templates.zen_browser]
+# input_path = "~/.config/matugen/templates/zen-matugen.css"
+# output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/zen-matugen.css"

@@ -1,0 +1,31 @@
+# Yazi — Clean, fast TUI file manager config for Kitty + CachyOS
+[mgr]
+ratio          = [1, 3, 4]
+sort_by        = "natural"
+sort_sensitive = false
+sort_reverse   = false
+sort_dir_first = true
+linemode       = "size"
+show_hidden    = false
+show_symlink   = true
+scrolloff      = 5
+mouse_events   = ["click", "scroll", "touch", "drag"]
+
+[preview]
+wrap            = "yes"
+tab_size        = 2
+max_width       = 1000
+max_height      = 1000
+image_filter    = "lanczos3"
+image_quality   = 85
+
+[opener]
+edit = [
+  { run = '${EDITOR:-micro} "$@"', block = true, desc = "Edit in terminal" },
+]
+open = [
+  { run = 'xdg-open "$@"', orphan = true, desc = "Open with default app" },
+]
+play = [
+  { run = 'mpv --force-window "$@"', orphan = true, desc = "Play in mpv" },
+]
