@@ -93,13 +93,11 @@ border_width = 1.0
 
 [wallpaper]
 enabled = true
-directory = "~/Pictures/Wallpapers/Dynamic"
+directory = "~/Pictures/Wallpapers"
 fill_mode = "crop"
 transition = ["fade", "disc"]
 transition_duration = 700.0
 
-[wallpaper.default]
-path = "~/Pictures/Wallpapers/Dynamic/02-vagabond-ink.png"
 
 # ============================================================================
 # Bottom Dock — Floating Frosted OLED Dock with macOS-Style Magnification
@@ -137,8 +135,7 @@ auto_hide_reveal_delay_ms = 60
 reserve_space = false
 pinned = [
   "dev.noctalia.luciole",
-  "Zen_Browser-2",
-  "antigravity",
+  "firefox",
   "com.mitchellh.ghostty",
   "rice-switcher",
 ]

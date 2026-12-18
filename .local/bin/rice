@@ -474,12 +474,8 @@ set_context() {
     focus|deep|zen)
       CONTEXT="focus"
       save_state
-      # Monochrome sumi-ink canvas if current wallpaper isn't already monochrome
-      local cur_wall="${CURRENT_WALL:-$(get_active_wallpaper)}"
-      if [[ -n "$cur_wall" ]] && ! is_monochrome_wallpaper "$cur_wall"; then
-        local ink="$WALL_DIR/Dynamic/02-vagabond-ink.png"
-        [[ -f "$ink" ]] && set_wallpaper "$ink" >/dev/null 2>&1 || true
-      fi
+      # Switch to calm monochrome palette during deep focus
+      set_scheme monochrome >/dev/null 2>&1 || true
       noctalia msg notification-dnd-set true >/dev/null 2>&1 || true
       set_bar autohide >/dev/null 2>&1 || true
       set_tiling on >/dev/null 2>&1 || true
@@ -1067,7 +1063,6 @@ backup_rice() {
     ".local/share/applications/ghostty-scratchpad.desktop"
     ".local/share/applications/rice-ocr.desktop"
     ".local/share/applications/rice-switcher.desktop"
-    ".local/share/applications/Zen_Browser-2.desktop"
     ".local/share/kwin/scripts/karousel"
     ".local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
     ".local/share/fonts/lockscreen"

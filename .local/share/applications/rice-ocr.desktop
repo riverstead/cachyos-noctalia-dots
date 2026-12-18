@@ -2,7 +2,7 @@
 Type=Application
 Name=Screen OCR (Noctalia + Tesseract)
 Comment=Freeze region, extract text with Tesseract, and copy to clipboard
-Exec=rice-ocr
+Exec=sh -c "$HOME/.local/bin/rice-ocr"
 Icon=edit-find-replace
 NoDisplay=true
 StartupNotify=false

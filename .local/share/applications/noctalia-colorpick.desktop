@@ -2,7 +2,7 @@
 Type=Application
 Name=Noctalia Color Picker
 Comment=Pick screen color natively via KWin and copy hex to clipboard
-Exec=rice-colorpick
+Exec=sh -c "$HOME/.local/bin/rice-colorpick"
 Icon=color-picker
 NoDisplay=true
 StartupNotify=false

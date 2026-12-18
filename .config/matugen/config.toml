@@ -46,9 +46,10 @@ output_path = "~/.cache/rice/palette.json"
 input_path = "~/.config/matugen/templates/zed-theme.json"
 output_path = "~/.config/zed/themes/matugen-dynamic.json"
 
-[templates.zen_browser]
-input_path = "~/.config/matugen/templates/zen-matugen.css"
-output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/zen-matugen.css"
+# Optional: uncomment & replace YOUR_ZEN_PROFILE if you use Zen Browser
+# [templates.zen_browser]
+# input_path = "~/.config/matugen/templates/zen-matugen.css"
+# output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/zen-matugen.css"
 
 [templates.git_delta]
 input_path = "~/.config/matugen/templates/delta.gitconfig"

@@ -71,8 +71,5 @@ tiledKeepBelow=false
 untileOnDrag=true
 windowRules=[{"class":"(org\\\\.kde\\\\.)?plasmashell","tile":false},{"class":"(org\\\\.kde\\\\.)?polkit-kde-authentication-agent-1","tile":false},{"class":"(org\\\\.kde\\\\.)?kded6","tile":false},{"class":"(org\\\\.kde\\\\.)?kcalc","tile":false},{"class":"(org\\\\.kde\\\\.)?krunner","tile":false},{"class":"(org\\\\.kde\\\\.)?kdialog","tile":false},{"class":"(org\\\\.kde\\\\.)?spectacle","tile":false},{"class":"noctalia","tile":false},{"class":"rice-tui","tile":false},{"class":"pavucontrol|org\\\\.pulseaudio\\\\.pavucontrol|com\\\\.github\\\\.wwmm\\\\.easyeffects","tile":false},{"class":"wl-copy|wl-paste","caption":"wl-clipboard","tile":false},{"caption":"Picture-in-Picture","tile":false}]
 
-[Xwayland]
-Scale=1.25
-
 [org.kde.kdecoration2]
 BorderSize=None
