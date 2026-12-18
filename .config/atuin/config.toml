@@ -1,0 +1,15 @@
+# Atuin — Directory-scoped SQLite shell history
+style = "compact"
+inline_height = 18
+search_mode = "fuzzy"
+filter_mode = "directory"
+filter_mode_shell_up_key_binding = "session"
+show_preview = true
+show_help = true
+enter_accept = false
+workspaces = true
+update_check = false
+
+[stats]
+common_prefix = ["sudo"]
+common_subcommands = ["git", "docker", "cargo", "npm", "bun", "uv", "paru", "pacman", "systemctl", "rice", "noctalia"]

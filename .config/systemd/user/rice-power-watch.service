@@ -1,0 +1,12 @@
+[Unit]
+Description=Event-driven AC/Battery optimizer for rice
+After=graphical-session.target noctalia.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/rice-power-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

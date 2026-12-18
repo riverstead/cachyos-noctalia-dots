@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Instant Screen OCR on KWin Wayland (Spectacle region capture + Tesseract + Noctalia OSD)
+tmp="$(mktemp /tmp/rice-ocr-XXXXXX.png)"
+trap 'rm -f "$tmp"' EXIT
+
+# Capture rectangular region natively on KWin Wayland
+if ! spectacle -r -b -n -o "$tmp" >/dev/null 2>&1 || [[ ! -s "$tmp" ]]; then
+  exit 0
+fi
+
+text="$(tesseract "$tmp" stdout -l eng --psm 6 2>/dev/null | sed -e 's/[[:space:]]*$//' | awk 'NF{p=1} p')"
+if [[ -z "$text" ]]; then
+  noctalia msg osd-show "dialog-warning-symbolic" "OCR: No text detected" >/dev/null 2>&1 || true
+  exit 0
+fi
+
+printf '%s' "$text" | wl-copy
+noctalia msg clipboard-copy "$text" >/dev/null 2>&1 || true
+chars="${#text}"
+preview="$(printf '%s' "$text" | tr '\n' ' ' | cut -c1-36)"
+noctalia msg osd-show "edit-copy-symbolic" "OCR ($chars chars): $preview" >/dev/null 2>&1 || true

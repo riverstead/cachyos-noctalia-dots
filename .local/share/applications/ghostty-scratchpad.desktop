@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ghostty Scratchpad
+Comment=Toggle centered Ghostty Wayland quick-terminal scratchpad
+Exec=/usr/bin/ghostty +toggle-quick-terminal
+Icon=com.mitchellh.ghostty
+NoDisplay=true
+StartupNotify=false

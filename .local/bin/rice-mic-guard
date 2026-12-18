@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Event-driven PipeWire mic guard for Wayvibes:
+# Instantly mutes Wayvibes' PipeWire sink-input whenever a real microphone
+# source (non-.monitor) is RUNNING, and unmutes when recording ends.
+
+get_wayvibes_sink_inputs() {
+  pactl list sink-inputs 2>/dev/null | awk '
+    /^Sink Input #/ { id = substr($3, 2) }
+    /application\.name = "wayvibes"/ || /application\.process\.binary = "wayvibes"/ {
+      if (id != "") print id
+    }
+  '
+}
+
+is_real_mic_active() {
+  # Exclude .monitor loopback sources (e.g. cava, Noctalia audio visualizer)
+  pactl list short sources 2>/dev/null | awk '
+    $2 !~ /\.monitor$/ && $NF == "RUNNING" { found = 1 }
+    END { exit(found ? 0 : 1) }
+  '
+}
+
+set_wayvibes_mute() {
+  local mute="$1" # 1 or 0
+  local id
+  while IFS= read -r id; do
+    [[ -n "$id" ]] && pactl set-sink-input-mute "$id" "$mute" 2>/dev/null || true
+  done < <(get_wayvibes_sink_inputs)
+}
+
+osd() {
+  if command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service; then
+    noctalia msg osd-show "$1" "$2" >/dev/null 2>&1 || true
+  fi
+}
+
+last_mic="0"
+
+sync_guard() {
+  local mic_now="0"
+  is_real_mic_active && mic_now="1" || mic_now="0"
+  if [[ "$mic_now" != "$last_mic" ]]; then
+    last_mic="$mic_now"
+    if [[ "$mic_now" == "1" ]]; then
+      set_wayvibes_mute 1
+      osd "microphone-sensitivity-high" "Mic Active — Keys Muted"
+    else
+      set_wayvibes_mute 0
+      osd "audio-volume-medium" "Keys Unmuted"
+    fi
+  elif [[ "$mic_now" == "1" ]]; then
+    # Ensure freshly restarted wayvibes stream stays muted while mic is active
+    set_wayvibes_mute 1
+  fi
+}
+
+sync_guard
+
+pactl subscribe 2>/dev/null | while IFS= read -r ev; do
+  case "$ev" in
+    *"on source"*|*"on source-output"*|*"on sink-input"*)
+      sync_guard
+      ;;
+  esac
+done

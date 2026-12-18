@@ -33,7 +33,7 @@ show_location = false
 
 [shell.animation]
 enabled = true
-speed = 1.0
+speed = 1.25
 
 [shell.shadow]
 alpha = 0.45
@@ -93,14 +93,13 @@ border_width = 1.0
 
 [wallpaper]
 enabled = true
-directory = "~/Pictures/Wallpapers"
+directory = "~/Pictures/Wallpapers/Dynamic"
 fill_mode = "crop"
 transition = ["fade", "disc"]
 transition_duration = 700.0
 
-# Set your default wallpaper path below (or pick one via Noctalia wallpaper icon)
 [wallpaper.default]
-path = ""
+path = "~/Pictures/Wallpapers/Dynamic/02-vagabond-ink.png"
 
 # ============================================================================
 # Bottom Dock — Floating Frosted OLED Dock with macOS-Style Magnification
@@ -116,30 +115,32 @@ radius_top_right = 18
 radius_bottom_left = 18
 radius_bottom_right = 18
 concave_edge_corners = false
-background_opacity = 0.78
+background_opacity = 0.84
 compositor_blur = true
 border = "outline_variant"
-border_width = 0.75
+border_width = 0.85
 shadow = true
 icon_size = 36
-icon_saturation = 0.78
+icon_saturation = 0.82
 icon_shadow = true
 item_spacing = 8
 cross_axis_padding = 8
 main_axis_padding = 14
 magnification = true
-magnification_scale = 1.32
+magnification_scale = 1.22
 show_running = true
 show_dots = true
 show_instance_count = false
 auto_hide = true
 smart_auto_hide = true
-auto_hide_reveal_delay_ms = 120
+auto_hide_reveal_delay_ms = 60
 reserve_space = false
-# Replace/add desktop IDs for the apps you want pinned to the dock
 pinned = [
   "dev.noctalia.luciole",
+  "Zen_Browser-2",
+  "antigravity",
   "com.mitchellh.ghostty",
+  "rice-switcher",
 ]
 
 # ============================================================================
@@ -187,7 +188,7 @@ border_width = 0.75
 
 [[bar.default.capsule_group]]
 id = "utilities"
-members = ["tray", "clipboard", "notifications"]
+members = ["tray", "rxtsel/portctl:indicator", "8bury/mini-docker:mini-docker", "clipboard", "notifications"]
 fill = "surface_container"
 opacity = 0.86
 border_width = 0.75

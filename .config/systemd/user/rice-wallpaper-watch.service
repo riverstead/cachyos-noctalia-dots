@@ -1,6 +1,6 @@
 [Unit]
-Description=Sync Matugen dynamic colors and Noctalia palette from active wallpaper
+Description=Sync Matugen dynamic colors from KDE Plasma wallpaper
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/wallpaper-sync
+ExecStart=%h/.local/bin/rice sync

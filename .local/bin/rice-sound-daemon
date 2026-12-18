@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Wait until the session actually has the `input` group (requires reboot after usermod)
+if ! id -nG | grep -qw input; then
+  echo "Waiting for 'input' group to take effect (requires a full reboot)." >&2
+  exit 0
+fi
+
+STATE_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/rice/state.env"
+SOUND_PACK="nk-cream"
+SOUND_VOL="2.5"
+[[ -f "$STATE_FILE" ]] && source "$STATE_FILE"
+
+PACK_DIR="$HOME/.local/share/wayvibes/soundpacks/$SOUND_PACK"
+[[ -d "$PACK_DIR" ]] || PACK_DIR="$HOME/.local/share/wayvibes/soundpacks/nk-cream"
+
+DEV_ARGS=()
+if grep -q 'Name="AT Translated Set 2 keyboard"' /proc/bus/input/devices 2>/dev/null; then
+  DEV_ARGS=(--device-name "AT Translated Set 2 keyboard")
+fi
+
+exec /usr/bin/wayvibes "${DEV_ARGS[@]}" "$PACK_DIR" -v "$SOUND_VOL"

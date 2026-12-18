@@ -1,5 +1,5 @@
-# Dynamic Material You Pipeline (Matugen 4.x)
-# Triggered automatically by ~/.local/bin/wallpaper-sync on wallpaper changes.
+# Dynamic Material You Rice Pipeline (Matugen 4.x)
+# Auto-themed by `rice` whenever your wallpaper, mode, or scheme changes.
 
 [config]
 caching = false
@@ -38,11 +38,22 @@ post_hook = "pkill -SIGUSR2 cava 2>/dev/null || true"
 input_path = "~/.config/matugen/templates/yazi-theme.toml"
 output_path = "~/.config/yazi/theme.toml"
 
-# --- Optional templates (uncomment if you use Zed or Zen Browser) -----------
-# [templates.zed]
-# input_path = "~/.config/matugen/templates/zed-theme.json"
-# output_path = "~/.config/zed/themes/matugen-dynamic.json"
+[templates.palette_json]
+input_path = "~/.config/matugen/templates/palette.json"
+output_path = "~/.cache/rice/palette.json"
 
-# [templates.zen_browser]
-# input_path = "~/.config/matugen/templates/zen-matugen.css"
-# output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/zen-matugen.css"
+[templates.zed]
+input_path = "~/.config/matugen/templates/zed-theme.json"
+output_path = "~/.config/zed/themes/matugen-dynamic.json"
+
+[templates.zen_browser]
+input_path = "~/.config/matugen/templates/zen-matugen.css"
+output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/zen-matugen.css"
+
+[templates.git_delta]
+input_path = "~/.config/matugen/templates/delta.gitconfig"
+output_path = "~/.config/git/delta-matugen.gitconfig"
+
+[templates.lazygit]
+input_path = "~/.config/matugen/templates/lazygit.yml"
+output_path = "~/.config/lazygit/config.yml"

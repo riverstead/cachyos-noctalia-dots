@@ -1,0 +1,28 @@
+[1]
+Description=Rice TUI Floating Palette
+above=true
+aboverule=2
+decorationpolicy=none
+decorationpolicyrule=2
+placement=4
+placementrule=2
+size=960,620
+sizerule=2
+skipswitcher=true
+skipswitcherrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+wmclass=rice-tui
+wmclassmatch=1
+
+[2]
+Description=Picture-in-Picture Floating Overlay
+above=true
+aboverule=2
+desktops=\\0
+desktopsrule=2
+title=Picture-in-Picture
+titlematch=2
+
+[General]
+Order=1,2

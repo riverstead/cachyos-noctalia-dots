@@ -1,4 +1,2 @@
-# Active Ghostty cursor shaders (comment out or clear to disable)
-custom-shader = shaders/cursor_tail.glsl
-custom-shader = shaders/sonic_boom_cursor.glsl
-custom-shader = shaders/cursor_backspace_slash.glsl
+# Managed by rice shader (cleave)
+custom-shader = shaders/cyber_iaido.glsl

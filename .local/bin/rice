@@ -1,0 +1,1255 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ============================================================================
+# `rice` — Dynamic Material You Desktop & Terminal Controller for KDE Plasma 6
+# ============================================================================
+
+STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rice"
+STATE_FILE="$STATE_DIR/state.env"
+WALL_DIR="$HOME/Pictures/Wallpapers"
+LOCK_FILE="$STATE_DIR/apply.lock"
+APPLETS_RC="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+
+mkdir -p "$STATE_DIR"
+
+# Defaults
+MODE="dark"
+SCHEME="scheme-tonal-spot"
+CURRENT_WALL=""
+PANEL_PRESET="Noctalia Islands"
+LOGO_MODE="vagabond" # vagabond | wall | custom
+CUSTOM_LOGO=""
+GHOSTTY_SHADER="cleave"
+SOUND_PACK="nk-cream"
+SOUND_VOL="2.5"
+CONTEXT="flow"
+POWER_AUTO="on"
+SAVED_AC_SHADER="cleave"
+SAVED_AC_SOUND="on"
+
+# Load saved state if present
+if [[ -f "$STATE_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$STATE_FILE"
+fi
+
+save_state() {
+  cat > "$STATE_FILE" <<EOF
+MODE="$MODE"
+SCHEME="$SCHEME"
+CURRENT_WALL="$CURRENT_WALL"
+PANEL_PRESET="$PANEL_PRESET"
+LOGO_MODE="$LOGO_MODE"
+CUSTOM_LOGO="$CUSTOM_LOGO"
+GHOSTTY_SHADER="$GHOSTTY_SHADER"
+SOUND_PACK="$SOUND_PACK"
+SOUND_VOL="$SOUND_VOL"
+CONTEXT="$CONTEXT"
+POWER_AUTO="$POWER_AUTO"
+SAVED_AC_SHADER="$SAVED_AC_SHADER"
+SAVED_AC_SOUND="$SAVED_AC_SOUND"
+EOF
+}
+
+tint_vagabond_logo() {
+  local master="$HOME/.config/fastfetch/musashi-master.png"
+  [[ ! -f "$master" ]] && return 0
+  local hex="#e8e4e0"
+  if [[ -f "$STATE_DIR/palette.json" ]] && command -v jq >/dev/null 2>&1; then
+    local parsed
+    parsed="$(jq -r '.on_surface // empty' "$STATE_DIR/palette.json" 2>/dev/null || true)"
+    [[ "$parsed" =~ ^#[0-9a-fA-F]{6}$ ]] && hex="$parsed"
+  fi
+  local r=$((16#${hex:1:2})) g=$((16#${hex:3:2})) b=$((16#${hex:5:2}))
+  if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -y -v error -i "$master" \
+      -vf "lutrgb=r='val*${r}/255':g='val*${g}/255':b='val*${b}/255'" \
+      "$STATE_DIR/fetch-logo.png" 2>/dev/null || cp -f "$master" "$STATE_DIR/fetch-logo.png"
+  else
+    cp -f "$master" "$STATE_DIR/fetch-logo.png"
+  fi
+}
+
+update_fetch_logo() {
+  local src="$1"
+  [[ ! -f "$src" ]] && return 0
+  if command -v magick >/dev/null 2>&1; then
+    magick "$src" \
+      -resize 500x500^ -gravity center -extent 500x500 \
+      \( +clone -alpha extract -draw 'fill black polygon 0,0 0,48 48,0 fill white circle 48,48 48,0' \
+         \( +clone -flip \) -compose Multiply -composite \
+         \( +clone -flop \) -compose Multiply -composite \
+      \) -alpha off -compose CopyOpacity -composite \
+      "$STATE_DIR/fetch-logo.png" 2>/dev/null || cp "$src" "$STATE_DIR/fetch-logo.png"
+  elif command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -y -v error -i "$src" \
+      -vf "scale=533:800:force_original_aspect_ratio=increase,crop=533:800" \
+      "$STATE_DIR/fetch-logo.png" 2>/dev/null || cp "$src" "$STATE_DIR/fetch-logo.png"
+  else
+    cp "$src" "$STATE_DIR/fetch-logo.png"
+  fi
+}
+
+sync_lockscreen() {
+  local img="$1"
+  [[ ! -f "$img" ]] && return 0
+  kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image 2>/dev/null || true
+  kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$img" 2>/dev/null || true
+  # Also auto-sync Plasma Login Manager wallpaper if /usr/share/wallpapers/rice is writable
+  if [[ -w /usr/share/wallpapers/rice ]]; then
+    if [[ "${img,,}" == *.png ]]; then
+      cp -f "$img" /usr/share/wallpapers/rice/login.png 2>/dev/null || true
+    elif command -v magick >/dev/null 2>&1; then
+      magick "$img" /usr/share/wallpapers/rice/login.png 2>/dev/null || cp -f "$img" /usr/share/wallpapers/rice/login.png 2>/dev/null || true
+    elif command -v ffmpeg >/dev/null 2>&1; then
+      ffmpeg -y -v error -i "$img" -frames:v 1 /usr/share/wallpapers/rice/login.png 2>/dev/null || cp -f "$img" /usr/share/wallpapers/rice/login.png 2>/dev/null || true
+    else
+      cp -f "$img" /usr/share/wallpapers/rice/login.png 2>/dev/null || true
+    fi
+    chmod 644 /usr/share/wallpapers/rice/login.png 2>/dev/null || true
+  fi
+}
+
+notify() {
+  command -v notify-send >/dev/null 2>&1 && \
+    notify-send -a "Rice Switcher" -i preferences-desktop-color "$1" "${2:-}" 2>/dev/null || true
+}
+
+get_kde_wallpaper() {
+  local img=""
+  if [[ -f "$APPLETS_RC" ]]; then
+    img="$(grep -m1 '^Image=' "$APPLETS_RC" | sed 's/^Image=//; s|^file://||' || true)"
+  fi
+  echo "$img"
+}
+
+get_active_wallpaper() {
+  local img=""
+  if command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service; then
+    img="$(noctalia msg wallpaper-get 2>/dev/null | head -n1 | sed 's|^file://||' || true)"
+  fi
+  if [[ -z "$img" || ! -f "$img" ]]; then
+    img="$(get_kde_wallpaper)"
+  fi
+  echo "$img"
+}
+
+is_monochrome_wallpaper() {
+  local img="$1"
+  [[ ! -f "$img" ]] && return 1
+  command -v ffmpeg >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 1
+  python3 - "$img" <<'PY'
+import subprocess, sys
+raw = subprocess.check_output([
+    "ffmpeg", "-v", "error", "-i", sys.argv[1],
+    "-vf", "scale=64:36:flags=area", "-frames:v", "1",
+    "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
+])
+diffs = sorted(max(raw[i], raw[i+1], raw[i+2]) - min(raw[i], raw[i+1], raw[i+2]) for i in range(0, len(raw), 3))
+mean = sum(diffs) / len(diffs)
+p95 = diffs[int(len(diffs) * 0.95)]
+sys.exit(0 if (mean < 5.0 and p95 < 12) else 1)
+PY
+}
+
+sync_noctalia_scheme() {
+  local effective_scheme="$1"
+  command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service || return 0
+  local cur
+  cur="$(noctalia msg color-scheme-get 2>/dev/null || true)"
+
+  # Use our bespoke sumi-ink palette on B&W wallpapers instead of harsh raw m3-monochrome
+  if [[ "${effective_scheme#scheme-}" == "monochrome" && -f "$HOME/.config/noctalia/palettes/Vagabond-Ink.json" ]]; then
+    if [[ "$cur" != "custom Vagabond-Ink" ]]; then
+      noctalia msg color-scheme-set custom Vagabond-Ink >/dev/null 2>&1 || true
+    fi
+    return 0
+  fi
+
+  # Noctalia's color-scheme-set accepts: m3-content, m3-tonal-spot, m3-monochrome, m3-rainbow, m3-fruit-salad
+  local m3="m3-content"
+  case "${effective_scheme#scheme-}" in
+    monochrome)  m3="m3-monochrome" ;;
+    tonal-spot)  m3="m3-tonal-spot" ;;
+    rainbow)     m3="m3-rainbow" ;;
+    fruit-salad) m3="m3-fruit-salad" ;;
+    *)           m3="m3-content" ;;
+  esac
+  if [[ "$cur" != "wallpaper $m3" ]]; then
+    noctalia msg color-scheme-set wallpaper "$m3" >/dev/null 2>&1 || true
+  fi
+}
+
+list_wallpapers() {
+  find "$WALL_DIR" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | sort
+}
+
+apply_kde_wallpaper() {
+  local img="$1"
+  if command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service; then
+    noctalia msg wallpaper-set "$img" >/dev/null 2>&1 || true
+  fi
+  if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    plasma-apply-wallpaperimage "$img" >/dev/null 2>&1 || true
+  fi
+}
+
+apply_matugen() {
+  local img="$1"
+  local mode="${2:-$MODE}"
+  local scheme="${3:-$SCHEME}"
+
+  if [[ ! -f "$img" ]]; then
+    echo "Error: Wallpaper not found: $img" >&2
+    return 1
+  fi
+
+  # Prevent concurrent runs when watcher triggers simultaneously
+  exec 9>"$LOCK_FILE"
+  flock -n 9 || return 0
+
+  # Auto-select true monochrome scheme on pure B&W wallpapers so Material 3
+  # doesn't fall back to fake Google blue; otherwise use faithful wallpaper colors
+  local effective_scheme="$scheme"
+  if is_monochrome_wallpaper "$img"; then
+    effective_scheme="scheme-monochrome"
+  elif [[ "$effective_scheme" == "scheme-monochrome" ]]; then
+    effective_scheme="scheme-fidelity"
+  fi
+
+  # 1. Generate all dynamic palettes (Plasma, Kitty, Ghostty, Starship, Fish, Fastfetch, Btop, Cava)
+  matugen image --source-color-index 0 -m "$mode" -t "$effective_scheme" "$img" >/dev/null 2>&1
+  sync_noctalia_scheme "$effective_scheme"
+
+  # 2. Apply KDE Plasma color scheme (Plasma 6 caches by name, so bounce briefly if already active)
+  local current_scheme
+  current_scheme="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
+  if [[ "$current_scheme" == "MatugenDynamic" ]]; then
+    plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
+    sleep 0.15
+  fi
+  plasma-apply-colorscheme MatugenDynamic >/dev/null 2>&1 || true
+
+  # 3. Match GTK dark/light preference
+  if [[ "$mode" == "light" ]]; then
+    kwriteconfig6 --file "$HOME/.config/gtk-3.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme false 2>/dev/null || true
+    kwriteconfig6 --file "$HOME/.config/gtk-4.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme false 2>/dev/null || true
+  else
+    kwriteconfig6 --file "$HOME/.config/gtk-3.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme true 2>/dev/null || true
+    kwriteconfig6 --file "$HOME/.config/gtk-4.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme true 2>/dev/null || true
+  fi
+
+  # 4. Sync KDE Lockscreen wallpaper + Fastfetch logo
+  sync_lockscreen "$img"
+  if [[ "$LOGO_MODE" == "custom" && -f "$CUSTOM_LOGO" ]]; then
+    update_fetch_logo "$CUSTOM_LOGO"
+  elif [[ "$LOGO_MODE" == "wall" ]]; then
+    update_fetch_logo "$img"
+  else
+    tint_vagabond_logo
+  fi
+
+  # 5. Reload live Kitty & Ghostty windows cleanly
+  pkill -SIGUSR1 kitty 2>/dev/null || true
+  pkill -SIGUSR2 ghostty 2>/dev/null || true
+
+  CURRENT_WALL="$img"
+  MODE="$mode"
+  SCHEME="$scheme"
+  save_state
+
+  # Save fingerprint so watcher doesn't double-fire
+  printf '%s' "$img" > "$STATE_DIR/last_synced_wall"
+}
+
+set_wallpaper() {
+  local img="$1"
+  # Resolve partial name match if not a full file path
+  if [[ ! -f "$img" ]]; then
+    local match
+    match="$(list_wallpapers | grep -i "$img" | head -n1 || true)"
+    if [[ -n "$match" ]]; then
+      img="$match"
+    else
+      echo "Could not find wallpaper matching: $img" >&2
+      echo "Available wallpapers:"
+      list_wallpapers | sed "s|$WALL_DIR/||"
+      return 1
+    fi
+  fi
+  img="$(realpath "$img")"
+  printf '%s' "$img" > "$STATE_DIR/last_synced_wall"
+  apply_kde_wallpaper "$img"
+  apply_matugen "$img" "$MODE" "$SCHEME"
+  local base
+  base="$(basename "$img")"
+  echo "Applied wallpaper & dynamic theme: $base ($MODE / ${SCHEME#scheme-})"
+  notify "Theme Updated" "$base — $MODE (${SCHEME#scheme-})"
+}
+
+cycle_wallpaper() {
+  local dir="$1" # next | prev | random
+  mapfile -t walls < <(list_wallpapers)
+  local count="${#walls[@]}"
+  if (( count == 0 )); then
+    echo "No wallpapers found in $WALL_DIR" >&2
+    return 1
+  fi
+
+  if [[ "$dir" == "random" ]]; then
+    local idx=$(( RANDOM % count ))
+    set_wallpaper "${walls[$idx]}"
+    return
+  fi
+
+  local cur="${CURRENT_WALL:-$(get_kde_wallpaper)}"
+  local found=-1
+  for i in "${!walls[@]}"; do
+    if [[ "${walls[$i]}" == "$cur" ]]; then
+      found=$i
+      break
+    fi
+  done
+
+  local next_idx=0
+  if [[ "$dir" == "next" ]]; then
+    next_idx=$(( (found + 1) % count ))
+  else
+    next_idx=$(( (found - 1 + count) % count ))
+  fi
+  set_wallpaper "${walls[$next_idx]}"
+}
+
+pick_wallpaper_tui() {
+  local selected
+  if command -v fzf >/dev/null 2>&1; then
+    local preview_cmd='if [[ {} == "← Back to Main Menu" ]]; then printf "\n  Press Enter or Esc to return to the Rice Command Palette.\n"; else chafa --probe=off -f kitty --align=mid,mid --size=${FZF_PREVIEW_COLUMNS:-56}x${FZF_PREVIEW_LINES:-24} --animate=off {} </dev/null 2>/dev/null || basename {}; fi'
+    selected="$({ echo "← Back to Main Menu"; list_wallpapers; } | SHELL=/bin/bash fzf \
+      --height=100% \
+      --layout=reverse \
+      --border=rounded \
+      --border-label=' ◈ Wallpapers (Enter: apply │ Esc: back) ' \
+      --prompt='Wallpaper ❯ ' \
+      --with-nth=-1 \
+      --delimiter='/' \
+      --preview="$preview_cmd" \
+      --preview-window='right:62%:border-rounded' || true)"
+    if [[ -n "$selected" && "$selected" != "← Back to Main Menu" ]]; then
+      set_wallpaper "$selected"
+    fi
+  else
+    list_wallpapers
+  fi
+}
+
+set_mode() {
+  local target="${1:-toggle}"
+  if [[ "$target" == "toggle" ]]; then
+    [[ "$MODE" == "dark" ]] && target="light" || target="dark"
+  fi
+  if [[ "$target" != "dark" && "$target" != "light" ]]; then
+    echo "Usage: rice mode [dark|light|toggle]" >&2
+    return 1
+  fi
+  MODE="$target"
+  local img="${CURRENT_WALL:-$(get_kde_wallpaper)}"
+  apply_matugen "$img" "$MODE" "$SCHEME"
+  echo "Switched theme mode to: $MODE"
+  notify "Mode Switched" "Dynamic theme is now $MODE"
+}
+
+set_scheme() {
+  local s="${1:-}"
+  if [[ -z "$s" ]]; then
+    echo "Available Material You schemes:"
+    echo "  tonal-spot   (balanced Material You default)"
+    echo "  vibrant      (punchy vivid accents)"
+    echo "  expressive   (playful contrasting hues)"
+    echo "  fidelity     (stays super true to wallpaper color)"
+    echo "  content      (rich harmonious tones)"
+    echo "  neutral      (calm muted elegance)"
+    echo "  monochrome   (minimalist grayscale brutalist)"
+    echo "  rainbow      (colorful accents)"
+    echo "  fruit-salad  (bold energetic contrast)"
+    return 0
+  fi
+  [[ "$s" != scheme-* ]] && s="scheme-$s"
+  SCHEME="$s"
+  local img="${CURRENT_WALL:-$(get_kde_wallpaper)}"
+  apply_matugen "$img" "$MODE" "$SCHEME"
+  echo "Switched palette style to: ${SCHEME#scheme-}"
+  notify "Palette Style" "Applied ${SCHEME#scheme-} palette"
+}
+
+set_tiling() {
+  local action="${1:-toggle}"
+  local cur
+  cur="$(kreadconfig6 --file kwinrc --group Plugins --key karouselEnabled 2>/dev/null || echo false)"
+  local next="false"
+  case "$action" in
+    on|true|1) next="true" ;;
+    off|false|0) next="false" ;;
+    toggle) [[ "$cur" == "true" ]] && next="false" || next="true" ;;
+    *) echo "Usage: rice tile [on|off|toggle]" >&2; return 1 ;;
+  esac
+  kwriteconfig6 --file kwinrc --group Plugins --key karouselEnabled "$next"
+  qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  if [[ "$next" == "true" ]]; then
+    echo "Scrollable tiling (Karousel): ON"
+    notify "Scrollable Tiling ON" "Karousel active (Meta+A/D focus, Meta+R widths, Meta+X stack)"
+  else
+    echo "Scrollable tiling (Karousel): OFF"
+    notify "Scrollable Tiling OFF" "Returned to floating windows"
+  fi
+}
+
+set_bar() {
+  local action="${1:-toggle}"
+  if ! command -v noctalia >/dev/null 2>&1 || ! systemctl --user is-active --quiet noctalia.service; then
+    echo "Noctalia service is not active." >&2
+    return 1
+  fi
+  case "${action,,}" in
+    autohide|zen)
+      noctalia msg bar-auto-hide-set true >/dev/null 2>&1 || true
+      noctalia msg dock-show >/dev/null 2>&1 || true
+      PANEL_PRESET="Zen Auto-Hide"
+      save_state
+      echo "Noctalia top bar: auto-hide (bottom dock stays hover-accessible)"
+      ;;
+    show|normal|islands)
+      noctalia msg bar-auto-hide-set false >/dev/null 2>&1 || true
+      noctalia msg bar-show >/dev/null 2>&1 || true
+      noctalia msg dock-show >/dev/null 2>&1 || true
+      PANEL_PRESET="Noctalia Islands"
+      save_state
+      echo "Noctalia bar & dock: visible"
+      ;;
+    hide)
+      noctalia msg bar-hide >/dev/null 2>&1 || true
+      noctalia msg dock-hide >/dev/null 2>&1 || true
+      PANEL_PRESET="Hidden"
+      save_state
+      echo "Noctalia bar & dock: completely hidden"
+      ;;
+    toggle)
+      noctalia msg bar-toggle >/dev/null 2>&1 || true
+      ;;
+    *)
+      echo "Usage: rice bar <islands|autohide|hide|show|toggle>"
+      ;;
+  esac
+}
+
+is_on_ac() {
+  local online
+  for f in /sys/class/power_supply/*/online; do
+    [[ -f "$f" ]] || continue
+    local ptype
+    ptype="$(cat "$(dirname "$f")/type" 2>/dev/null || true)"
+    if [[ "$ptype" == "Mains" ]]; then
+      online="$(cat "$f" 2>/dev/null || echo 1)"
+      [[ "$online" == "1" ]] && return 0 || return 1
+    fi
+  done
+  return 0
+}
+
+noctalia_osd() {
+  local icon="$1"
+  local text="$2"
+  if command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service; then
+    noctalia msg osd-show "$icon" "$text" >/dev/null 2>&1 || true
+  fi
+}
+
+set_context() {
+  local ctx="${1:-status}"
+  case "${ctx,,}" in
+    status)
+      echo "Active context: $CONTEXT (AC: $(is_on_ac && echo yes || echo no), auto-power: $POWER_AUTO)"
+      return 0
+      ;;
+    focus|deep|zen)
+      CONTEXT="focus"
+      save_state
+      # Monochrome sumi-ink canvas if current wallpaper isn't already monochrome
+      local cur_wall="${CURRENT_WALL:-$(get_active_wallpaper)}"
+      if [[ -n "$cur_wall" ]] && ! is_monochrome_wallpaper "$cur_wall"; then
+        local ink="$WALL_DIR/Dynamic/02-vagabond-ink.png"
+        [[ -f "$ink" ]] && set_wallpaper "$ink" >/dev/null 2>&1 || true
+      fi
+      noctalia msg notification-dnd-set true >/dev/null 2>&1 || true
+      set_bar autohide >/dev/null 2>&1 || true
+      set_tiling on >/dev/null 2>&1 || true
+      if is_on_ac; then
+        local sh="${GHOSTTY_SHADER:-cleave}"
+        [[ "$sh" == "off" ]] && sh="cleave"
+        set_shader "$sh" >/dev/null 2>&1 || true
+        noctalia msg power-set performance >/dev/null 2>&1 || true
+      else
+        set_shader off >/dev/null 2>&1 || true
+        noctalia msg power-set balanced >/dev/null 2>&1 || true
+      fi
+      if systemctl --user is-active --quiet wayvibes.service; then
+        SOUND_PACK="topre-purple-hybrid-pbt"
+        SOUND_VOL="1.4"
+        save_state
+        set_sound on >/dev/null 2>&1 || true
+      fi
+      noctalia_osd "focus" "Focus Mode (DND + Zen)"
+      echo "Context switched to: focus (Sumi-Ink, DND ON, Zen bar, Karousel ON)"
+      ;;
+    flow|code|default)
+      CONTEXT="flow"
+      save_state
+      noctalia msg notification-dnd-set false >/dev/null 2>&1 || true
+      noctalia msg nightlight-disable >/dev/null 2>&1 || true
+      set_bar islands >/dev/null 2>&1 || true
+      set_tiling on >/dev/null 2>&1 || true
+      if is_on_ac && [[ "$GHOSTTY_SHADER" == "off" ]]; then
+        set_shader "${SAVED_AC_SHADER:-cleave}" >/dev/null 2>&1 || true
+      fi
+      noctalia msg power-set balanced >/dev/null 2>&1 || true
+      noctalia_osd "code" "Flow Mode"
+      echo "Context switched to: flow (Balanced coding setup)"
+      ;;
+    chill|media)
+      CONTEXT="chill"
+      save_state
+      noctalia msg notification-dnd-set false >/dev/null 2>&1 || true
+      noctalia msg nightlight-enable >/dev/null 2>&1 || true
+      set_bar islands >/dev/null 2>&1 || true
+      set_tiling off >/dev/null 2>&1 || true
+      set_sound off >/dev/null 2>&1 || true
+      noctalia msg power-set balanced >/dev/null 2>&1 || true
+      noctalia_osd "weather-clear-night" "Chill Mode"
+      echo "Context switched to: chill (Floating windows, Night Light ON, sound OFF)"
+      ;;
+    battery|eco)
+      CONTEXT="battery"
+      save_state
+      [[ "$GHOSTTY_SHADER" != "off" ]] && SAVED_AC_SHADER="$GHOSTTY_SHADER"
+      save_state
+      set_shader off >/dev/null 2>&1 || true
+      set_sound off >/dev/null 2>&1 || true
+      noctalia msg power-set power-saver >/dev/null 2>&1 || true
+      noctalia_osd "battery" "Battery Saver"
+      echo "Context switched to: battery (Shaders OFF, Wayvibes OFF, power-saver)"
+      ;;
+    *)
+      echo "Usage: rice ctx <focus|flow|chill|battery|status>"
+      return 1
+      ;;
+  esac
+}
+
+handle_power() {
+  local cmd="${1:-status}"
+  case "${cmd,,}" in
+    auto|on)
+      POWER_AUTO="on"
+      save_state
+      systemctl --user enable --now rice-power-watch.service >/dev/null 2>&1 || true
+      echo "Automatic AC/Battery optimization: ON"
+      ;;
+    off)
+      POWER_AUTO="off"
+      save_state
+      systemctl --user disable --now rice-power-watch.service >/dev/null 2>&1 || true
+      echo "Automatic AC/Battery optimization: OFF"
+      ;;
+    apply)
+      [[ "$POWER_AUTO" != "on" ]] && return 0
+      if is_on_ac; then
+        local restore_sh="${SAVED_AC_SHADER:-cleave}"
+        [[ "$restore_sh" == "off" ]] && restore_sh="cleave"
+        [[ "$GHOSTTY_SHADER" == "off" ]] && set_shader "$restore_sh" >/dev/null 2>&1 || true
+        noctalia msg power-set balanced >/dev/null 2>&1 || true
+        if [[ "$SAVED_AC_SOUND" == "on" ]] && ! systemctl --user is-active --quiet wayvibes.service; then
+          set_sound on >/dev/null 2>&1 || true
+        fi
+        noctalia_osd "battery-charging" "AC Power — Restored"
+      else
+        [[ "$GHOSTTY_SHADER" != "off" ]] && SAVED_AC_SHADER="$GHOSTTY_SHADER"
+        if systemctl --user is-active --quiet wayvibes.service; then
+          SAVED_AC_SOUND="on"
+        else
+          SAVED_AC_SOUND="off"
+        fi
+        save_state
+        set_shader off >/dev/null 2>&1 || true
+        set_sound off >/dev/null 2>&1 || true
+        noctalia msg power-set power-saver >/dev/null 2>&1 || true
+        noctalia_osd "battery" "On Battery — Eco Active"
+      fi
+      ;;
+    status|*)
+      echo "Power Auto : $POWER_AUTO (currently on $(is_on_ac && echo AC || echo Battery))"
+      ;;
+  esac
+}
+
+sync_from_kde() {
+  local img
+  img="$(get_active_wallpaper)"
+  [[ -z "$img" || ! -f "$img" ]] && return 0
+  local last=""
+  [[ -f "$STATE_DIR/last_synced_wall" ]] && last="$(cat "$STATE_DIR/last_synced_wall")"
+  if [[ "$img" != "$last" ]]; then
+    # Keep KDE Plasma's underlying wallpaper in sync with Noctalia's picker
+    if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+      local kde_cur
+      kde_cur="$(get_kde_wallpaper)"
+      [[ "$kde_cur" != "$img" ]] && plasma-apply-wallpaperimage "$img" >/dev/null 2>&1 || true
+    fi
+    apply_matugen "$img" "$MODE" "$SCHEME"
+    notify "Auto-Themed" "Synced colors to $(basename "$img")"
+  fi
+}
+
+resolve_shader_file() {
+  case "${1,,}" in
+    cleave|iaido)     echo "shaders/cyber_iaido.glsl" ;;
+    kintsugi|gold)    echo "shaders/kintsugi_forge.glsl" ;;
+    arc|plasma)       echo "shaders/volcanic_arc.glsl" ;;
+    warp)        echo "shaders/cursor_warp.glsl" ;;
+    tail)        echo "shaders/cursor_tail.glsl" ;;
+    sweep)       echo "shaders/cursor_sweep.glsl" ;;
+    glow)        echo "shaders/cursor_glow.glsl" ;;
+    slash|bs)    echo "shaders/cursor_backspace_slash.glsl" ;;
+    ripple)      echo "shaders/ripple_cursor.glsl" ;;
+    rect-ripple) echo "shaders/ripple_rectangle_cursor.glsl" ;;
+    boom)        echo "shaders/sonic_boom_cursor.glsl" ;;
+    rect-boom)   echo "shaders/rectangle_boom_cursor.glsl" ;;
+    *)           echo "" ;;
+  esac
+}
+
+set_shader() {
+  local spec="${1:-}"
+  if [[ -z "$spec" ]]; then
+    echo "Ghostty GPU cursor shaders (currently: $GHOSTTY_SHADER):"
+    echo "  Signature Shaders:"
+    echo "    cleave      Spatial pixel-shear Backspace cleave + RGB wake + anamorphic flare"
+    echo "    kintsugi    Molten-gold baseline thread + gold forge rift + corner brackets"
+    echo "    arc         High-voltage plasma filament + imploding Backspace snap ring"
+    echo "  Classic / Utility Shaders (stack any with '+'):"
+    echo "    warp        Silky elastic cursor warp"
+    echo "    tail        Glowing comet tail trail"
+    echo "    sweep       Crisp directional sweep"
+    echo "    glow        Ambient cursor halo + Enter/line-jump pulse ring"
+    echo "    slash       Vagabond Backspace katana slash + fading sparks"
+    echo "    ripple      Circular ripple ring"
+    echo "    rect-ripple Geometric rectangle ripple"
+    echo "    boom        Punchy sonic-boom shockwave"
+    echo "    rect-boom   Crisp rectangular shockwave"
+    echo "    off         Disable custom shaders"
+    return 0
+  fi
+
+  mkdir -p "$HOME/.config/ghostty"
+  if [[ "${spec,,}" == "off" || "${spec,,}" == "none" ]]; then
+    echo "# Shader disabled by rice shader off" > "$HOME/.config/ghostty/shader-active"
+    GHOSTTY_SHADER="off"
+  else
+    local lines=("# Managed by rice shader ($spec)")
+    IFS='+' read -ra parts <<< "$spec"
+    for part in "${parts[@]}"; do
+      local f
+      f="$(resolve_shader_file "$part")"
+      if [[ -z "$f" ]]; then
+        echo "Unknown shader: $part (run 'rice shader' to list options)" >&2
+        return 1
+      fi
+      lines+=("custom-shader = $f")
+    done
+    printf '%s\n' "${lines[@]}" > "$HOME/.config/ghostty/shader-active"
+    GHOSTTY_SHADER="${spec,,}"
+  fi
+  save_state
+  pkill -SIGUSR2 ghostty 2>/dev/null || true
+  echo "Ghostty cursor shader: $GHOSTTY_SHADER (saved permanently — press Ctrl+Shift+F5 in open Ghostty windows!)"
+  notify "Cursor Shader" "Set to $GHOSTTY_SHADER — press Ctrl+Shift+F5 in Ghostty"
+}
+
+resolve_soundpack() {
+  local p="${1:-$SOUND_PACK}"
+  local base="$HOME/.local/share/wayvibes/soundpacks"
+  case "${p,,}" in
+    cream|nk-cream)        echo "$base/nk-cream" ;;
+    oreo|eg-oreo)          echo "$base/eg-oreo" ;;
+    topre)                 echo "$base/topre-purple-hybrid-pbt" ;;
+    black|cherry-black)    echo "$base/cherrymx-black-pbt" ;;
+    brown|cherry-brown)    echo "$base/cherrymx-brown-pbt" ;;
+    blue|cherry-blue)      echo "$base/cherrymx-blue-pbt" ;;
+    *)
+      if [[ -d "$base/$p" ]]; then echo "$base/$p"
+      elif [[ -d "$p" ]]; then echo "$p"
+      else echo ""; fi
+      ;;
+  esac
+}
+
+set_sound() {
+  local cmd="${1:-toggle}"
+  local arg="${2:-}"
+  if ! command -v wayvibes >/dev/null 2>&1; then
+    echo "wayvibes is not installed yet. Run: paru -S wayvibes-git" >&2
+    return 1
+  fi
+
+  case "${cmd,,}" in
+    on|start)
+      pkill -x wayvibes 2>/dev/null || true
+      systemctl --user enable wayvibes.service >/dev/null 2>&1 || true
+      systemctl --user restart wayvibes.service >/dev/null 2>&1 || true
+      sleep 0.35
+      if systemctl --user is-active --quiet wayvibes.service; then
+        echo "Keyboard sound: ON ($SOUND_PACK, vol $SOUND_VOL — auto-starts on login)"
+        notify "Keyboard Sound ON" "$SOUND_PACK (vol $SOUND_VOL)"
+      else
+        if ! id -nG | grep -qw input; then
+          echo "Enabled auto-start by default! Log out and log back in once so your 'input' group activates, and mechanical sounds will start automatically."
+          notify "One Quick Relogin Needed" "Log out & back in once to activate keyboard sounds automatically"
+        else
+          echo "wayvibes failed to start — check: journalctl --user -u wayvibes.service -n 20" >&2
+        fi
+      fi
+      ;;
+    off|stop)
+      systemctl --user disable --now wayvibes.service >/dev/null 2>&1 || true
+      pkill -x wayvibes 2>/dev/null || true
+      echo "Keyboard sound: OFF"
+      notify "Keyboard Sound OFF" "Muted mechanical keyboard sounds"
+      ;;
+    toggle)
+      if systemctl --user is-active --quiet wayvibes.service || pgrep -x wayvibes >/dev/null 2>&1; then
+        set_sound off
+      else
+        set_sound on
+      fi
+      ;;
+    pack)
+      if [[ -z "$arg" ]]; then
+        echo "Available mechanical switch soundpacks (current: $SOUND_PACK):"
+        echo "  nk-cream   Creamy, deep thock (NovelKeys Cream)"
+        echo "  eg-oreo    Crispy creamy tactile (Everglide Oreo)"
+        echo "  topre      Soft muted thock (Topre Purple Hybrid)"
+        echo "  black      Deep smooth linear (Cherry MX Black PBT)"
+        echo "  brown      Light tactile bump (Cherry MX Brown PBT)"
+        echo "  blue       Crisp clicky (Cherry MX Blue PBT)"
+        return 0
+      fi
+      local pdir
+      pdir="$(resolve_soundpack "$arg")"
+      if [[ -z "$pdir" || ! -d "$pdir" ]]; then
+        echo "Unknown soundpack: $arg" >&2
+        return 1
+      fi
+      SOUND_PACK="$(basename "$pdir")"
+      save_state
+      set_sound on
+      ;;
+    vol|volume)
+      if [[ -z "$arg" ]]; then
+        echo "Current volume: $SOUND_VOL (range: 0.1 to 5.0)"
+        return 0
+      fi
+      SOUND_VOL="$arg"
+      save_state
+      if pgrep -x wayvibes >/dev/null 2>&1; then
+        set_sound on
+      else
+        echo "Saved keyboard sound volume: $SOUND_VOL"
+      fi
+      ;;
+    *)
+      echo "Usage: rice sound <on|off|toggle|pack [name]|vol [0.1-5.0]>"
+      ;;
+  esac
+}
+
+tui_menu() {
+  if ! command -v fzf >/dev/null 2>&1; then
+    show_status
+    return
+  fi
+  while true; do
+    # Refresh state each iteration
+    [[ -f "$STATE_FILE" ]] && source "$STATE_FILE"
+    local tile_state sound_state power_state
+    tile_state="$(kreadconfig6 --file kwinrc --group Plugins --key karouselEnabled 2>/dev/null || echo false)"
+    sound_state="off"
+    systemctl --user is-active --quiet wayvibes.service && sound_state="on ($SOUND_PACK)"
+    power_state="$(is_on_ac && echo AC || echo Battery)"
+
+    local header="Context: $CONTEXT  │  Mode: $MODE  │  Karousel: $tile_state  │  Shader: $GHOSTTY_SHADER  │  Sound: $sound_state  │  $power_state"
+    local choice
+    choice="$(printf '%s\n' \
+      "ctx:focus   ┃  Focus Mode      — Sumi-Ink, DND ON, Zen bar, Karousel ON" \
+      "ctx:flow    ┃  Flow Mode       — Balanced coding workspace" \
+      "ctx:chill   ┃  Chill Mode      — Floating, Night Light ON, quiet keys" \
+      "ctx:battery ┃  Battery Saver   — Shaders OFF, Wayvibes OFF, eco CPU" \
+      "wall:pick   ┃  Wallpaper       — Visual fuzzy picker (live preview)" \
+      "wall:next   ┃  Next Wallpaper  — Cycle & recolor everything" \
+      "wall:rand   ┃  Random Wall     — Surprise wallpaper & palette" \
+      "tile:toggle ┃  Scrollable Tile — Toggle Karousel (currently: $tile_state)" \
+      "bar:toggle  ┃  Bar & Dock      — Toggle Zen auto-hide vs Islands" \
+      "mode:toggle ┃  Dark / Light    — Flip theme mode (currently: $MODE)" \
+      "scheme:pick ┃  Color Scheme    — Material You personality (${SCHEME#scheme-})" \
+      "shader:pick ┃  Ghostty Shader  — GPU cursor effect ($GHOSTTY_SHADER)" \
+      "sound:pick  ┃  Key Soundpack   — Wayvibes switches ($sound_state)" \
+      "color:pick  ┃  Color Picker    — Pick screen hex via KWin crosshair" \
+      "power:auto  ┃  Auto AC/Battery — Toggle auto eco on unplug ($POWER_AUTO)" \
+      "backup      ┃  Backup Dotfiles — Push configs & pkglist to GitHub" \
+      "quit        ┃  ✕ Close Palette — Exit (or press Esc)" \
+      | fzf --height=100% --layout=reverse --border=rounded --border-label=" ◈ Rice Command Palette (Enter: run │ Esc: close) " \
+            --header="$header" --prompt="❯ " --with-nth=2.. --delimiter='┃' || true)"
+
+    [[ -z "$choice" ]] && break
+    local key
+    key="$(awk -F'┃' '{gsub(/ /,"",$1); print $1}' <<< "$choice")"
+
+    case "$key" in
+      quit)        break ;;
+      ctx:focus)   set_context focus ;;
+      ctx:flow)    set_context flow ;;
+      ctx:chill)   set_context chill ;;
+      ctx:battery) set_context battery ;;
+      wall:pick)   pick_wallpaper_tui ;;
+      wall:next)   cycle_wallpaper next ;;
+      wall:rand)   cycle_wallpaper random ;;
+      tile:toggle) set_tiling toggle ;;
+      bar:toggle)
+        if [[ "$PANEL_PRESET" == "Zen Auto-Hide" ]]; then
+          set_bar islands
+        else
+          set_bar autohide
+        fi
+        ;;
+      mode:toggle) set_mode toggle ;;
+      scheme:pick)
+        local sc
+        sc="$(printf '%s\n' "← Back" tonal-spot vibrant expressive fidelity content neutral monochrome fruit-salad \
+          | fzf --height=100% --layout=reverse --border=rounded --border-label=" ◈ Color Scheme (Esc: back) " --prompt="Scheme ❯ " || true)"
+        [[ -n "$sc" && "$sc" != "← Back" ]] && set_scheme "$sc"
+        ;;
+      shader:pick)
+        local sh
+        sh="$(printf '%s\n' "← Back" cleave arc kintsugi off \
+          | fzf --height=100% --layout=reverse --border=rounded --border-label=" ◈ Ghostty Shader (Esc: back) " --prompt="Shader ❯ " || true)"
+        [[ -n "$sh" && "$sh" != "← Back" ]] && set_shader "$sh"
+        ;;
+      color:pick)
+        setsid -f bash -c 'sleep 0.15; exec $HOME/.local/bin/rice-colorpick' >/dev/null 2>&1 </dev/null
+        break
+        ;;
+      sound:pick)
+        local snd
+        snd="$(printf '%s\n' "← Back" toggle nk-cream eg-oreo topre black brown blue \
+          | fzf --height=100% --layout=reverse --border=rounded --border-label=" ◈ Wayvibes Soundpack (Esc: back) " --prompt="Soundpack ❯ " || true)"
+        if [[ "$snd" == "toggle" ]]; then
+          set_sound toggle
+        elif [[ -n "$snd" && "$snd" != "← Back" ]]; then
+          set_sound pack "$snd"
+        fi
+        ;;
+      power:auto)
+        [[ "$POWER_AUTO" == "on" ]] && handle_power off || handle_power auto
+        ;;
+      backup)
+        backup_rice
+        read -rp "Press Enter to continue..." _
+        ;;
+    esac
+  done
+}
+
+gui_menu() {
+  if [[ -t 1 ]]; then
+    tui_menu
+    return
+  fi
+  if command -v ghostty >/dev/null 2>&1; then
+    exec ghostty --class=rice-tui --title="Rice Command Palette" --window-decoration=false --gtk-single-instance=false -e "$0" tui
+  fi
+  tui_menu
+}
+
+set_logo() {
+  local arg="${1:-}"
+  if [[ -z "$arg" ]]; then
+    echo "Usage: rice logo <vagabond|wall|/path/to/image.png>"
+    echo "  vagabond  Transparent Vagabond Musashi ink art (auto-tinted to your theme)"
+    echo "  wall      Auto-sync Fastfetch logo to your active wallpaper"
+    echo "  <file>    Pin a custom PNG/JPG image as your Fastfetch logo"
+    return 0
+  fi
+  if [[ "$arg" == "vagabond" || "$arg" == "musashi" ]]; then
+    LOGO_MODE="vagabond"
+    CUSTOM_LOGO=""
+    tint_vagabond_logo
+    save_state
+    echo "Fastfetch logo set to Vagabond Musashi ink art (auto-tinted to your theme)."
+    notify "Fastfetch Logo" "Vagabond Musashi ink art active"
+  elif [[ "$arg" == "wall" || "$arg" == "wallpaper" ]]; then
+    LOGO_MODE="wall"
+    CUSTOM_LOGO=""
+    local img="${CURRENT_WALL:-$(get_kde_wallpaper)}"
+    update_fetch_logo "$img"
+    save_state
+    echo "Fastfetch logo set to auto-synced wallpaper thumbnail."
+    notify "Fastfetch Logo" "Now auto-syncs with your wallpaper"
+  elif [[ -f "$arg" ]]; then
+    LOGO_MODE="custom"
+    CUSTOM_LOGO="$(realpath "$arg")"
+    update_fetch_logo "$CUSTOM_LOGO"
+    save_state
+    echo "Pinned custom Fastfetch logo: $(basename "$CUSTOM_LOGO")"
+    notify "Fastfetch Logo" "Pinned $(basename "$CUSTOM_LOGO")"
+  else
+    echo "Image not found: $arg" >&2
+    return 1
+  fi
+}
+
+write_readme() {
+  cat <<'MD'
+# My CachyOS Setup — Quick Cheat Sheet
+
+A simple reference for everything on this laptop so you never have to remember a shortcut or command.
+
+---
+
+## 1. Everyday Keyboard Shortcuts
+
+### Moving & Resizing Windows (Karousel Scrollable Tiling)
+| Keys | What it does |
+|---|---|
+| `Meta + Left` / `Right` *(or `Meta + A` / `D`)* | Switch focus to the window on the left / right |
+| `Meta + Up` / `Down` *(or `Meta + W` / `S`)* | Switch focus up / down inside a stacked column |
+| `Meta + R` | Cycle window width: **50% → 75% → 100%** *(use this instead of Maximize for smooth flow)* |
+| `Meta + Shift + R` | Cycle window width in reverse |
+| `Meta + Shift + A` / `D` | Move window into the left / right column |
+| `Meta + X` | Stack / unstack windows sharing the same column |
+| `Meta + Space` | Float / unfloat the current window |
+| `Meta + 1` .. `4` | Jump straight to column 1–4 |
+
+### Quick Popups & Tools
+| Keys | What it does |
+|---|---|
+| ``Meta + ` `` *(key below Esc)* | Pop up centered **Ghostty scratchpad** (click outside to hide) |
+| `Meta + Shift + P` | Open **Rice Command Palette** (wallpapers, modes, shaders, sounds) |
+| `Meta + Shift + O` | **Screen OCR** — drag over any text on screen to copy it |
+| `Meta + Shift + C` | **Color Picker** — click any pixel to copy its `#hex` code |
+| `Meta + Alt + S` | **Screenshot & Annotate** — drag region to draw/blur/copy |
+| `Meta` | App launcher (also finds recent **Zed** projects) |
+| `Meta + V` | Clipboard history |
+| `Meta + .` | Emoji picker |
+| `Meta + N` | Notifications panel |
+| `Meta + E` | File manager (Luciole) |
+
+---
+
+## 2. `rice` Commands (Desktop & Mood Control)
+
+Open Ghostty and run:
+- `rice tui` *(or `Meta + Shift + P`)* — Interactive menu with HD wallpaper previews
+- `rice ctx focus` — **Focus mode:** Do Not Disturb on, auto-hide top bar, monochrome theme, muted keys
+- `rice ctx flow` — **Normal coding mode:** Balanced defaults
+- `rice ctx chill` — **Relaxed mode:** Floating windows, Night Light on, quiet keys
+- `rice ctx battery` — **Battery saver:** Shaders off, keyboard sounds off, power-saver CPU
+- `rice wall` — Pick wallpaper with HD preview (recolors whole desktop + terminal + Zed + Zen)
+- `rice next` / `rice random` — Cycle or randomize wallpaper
+- `rice mode` — Toggle dark / light mode
+- `rice shader cleave` / `arc` / `kintsugi` / `off` — Switch Ghostty cursor effect
+- `rice sound on` / `off` / `pack` — Control mechanical keyboard typing sounds
+- `rice tile` — Turn scrollable tiling on or off
+- `rice bar autohide` / `islands` — Auto-hide top bar (dock stays hover-accessible) or keep it always visible
+- `rice status` — See active mode, wallpaper, shader, and colors
+- `rice guide` — Print this cheat sheet right in Ghostty
+
+---
+
+## 3. Terminal & Coding Shortcuts (Ghostty + Fish)
+
+- **Ghostty splits & tabs:** `Ctrl+Shift+T` new tab · `Alt+Shift+D` split right · `Alt+Shift+E` split down · `Alt+Arrows` move between splits · `Ctrl+Shift+Z` zoom split · `Ctrl+Shift+F5` reload config
+- **`Ctrl + R`** — Smart command history (starts filtered to your **current folder**; press `Ctrl+R` again to search everywhere)
+- **`Alt + S`** — Quick fuzzy finder (files, git branches, text, etc.)
+- **`z <name>`** — Jump straight to any folder you've visited before
+- **`y`** — Fast terminal file manager (quitting `q` lands you in that folder)
+- **`lg`** — Visual Git screen (stage, commit, push, browse diffs)
+- **`gs` / `gd` / `gl`** — Short Git status, colorful side-by-side diff, and visual log
+- **`mon` / `vis` / `fetch`** — System monitor (`btop`), audio visualizer (`cava`), Musashi system info (`fastfetch`)
+- **Top bar accordion (top-right pill):** Click to inspect/kill running localhost dev ports (`portctl`) or manage Docker containers (`mini-docker`)
+
+---
+
+## 4. Things That Happen Automatically
+
+- **Unplugging power:** Automatically turns off GPU terminal shaders & keyboard clicks and switches to power-saver; restores everything when plugged back in (`rice power off` to disable).
+- **Using your mic (calls/voice):** Automatically mutes mechanical keyboard click sounds while your mic is active, and unmutes when done.
+- **Long terminal commands (>10s):** If you switch workspaces while a build/install runs, the top-bar workspace pill pulses when it finishes.
+- **EasyEffects audio presets:** Open **EasyEffects** to enable `Laptop-Clarity` (speakers) or `Mic-Studio-RNNoise` (AI mic noise removal).
+
+---
+
+## 5. Backup & Restore
+
+- **Save changes to GitHub:** `rice backup` *(saves all configs + installed native & AUR package lists)*
+- **Restore on a fresh CachyOS install:** `rice restore`
+MD
+}
+
+show_guide() {
+  if command -v bat >/dev/null 2>&1; then
+    write_readme | bat -l markdown --style=plain
+  else
+    write_readme | less -R
+  fi
+}
+
+backup_rice() {
+  local repo="YOUR_GITHUB_USER/cachyos-dotfiles"
+  if ! command -v git >/dev/null 2>&1 || ! command -v gh >/dev/null 2>&1; then
+    echo "Error: git and gh CLI are required for GitHub backup." >&2
+    return 1
+  fi
+
+  local tmp
+  tmp="$(mktemp -d /tmp/rice-backup-XXXXXX)"
+  trap 'rm -rf "$tmp"' RETURN
+
+  local items=(
+    ".gitconfig"
+    ".config/noctalia"
+    ".config/ghostty"
+    ".config/matugen"
+    ".config/fastfetch/musashi-master.png"
+    ".config/fish/config.fish"
+    ".config/fish/conf.d/90-noctalia-done-pulse.fish"
+    ".config/fish/functions"
+    ".config/atuin/config.toml"
+    ".config/zed/settings.json"
+    ".config/fontconfig"
+    ".config/environment.d"
+    ".config/luciole"
+    ".config/btop"
+    ".config/cava"
+    ".config/yazi/yazi.toml"
+    ".config/dolphinrc"
+    ".config/kwinrc"
+    ".config/kwinrulesrc"
+    ".config/breezerc"
+    ".config/kglobalshortcutsrc"
+    ".config/plasmaparc"
+    ".config/systemd/user/noctalia.service"
+    ".config/systemd/user/wayvibes.service"
+    ".config/systemd/user/rice-wallpaper-watch.path"
+    ".config/systemd/user/rice-wallpaper-watch.service"
+    ".config/systemd/user/rice-power-watch.service"
+    ".config/systemd/user/rice-mic-guard.service"
+    ".local/bin/rice"
+    ".local/bin/rice-sound-daemon"
+    ".local/bin/rice-power-daemon"
+    ".local/bin/rice-mic-guard"
+    ".local/bin/rice-ocr"
+    ".local/bin/rice-colorpick"
+    ".local/share/easyeffects/output"
+    ".local/share/easyeffects/input"
+    ".local/share/applications/noctalia-launcher.desktop"
+    ".local/share/applications/noctalia-clipboard.desktop"
+    ".local/share/applications/noctalia-emoji.desktop"
+    ".local/share/applications/noctalia-notifications.desktop"
+    ".local/share/applications/noctalia-colorpick.desktop"
+    ".local/share/applications/ghostty-scratchpad.desktop"
+    ".local/share/applications/rice-ocr.desktop"
+    ".local/share/applications/rice-switcher.desktop"
+    ".local/share/applications/Zen_Browser-2.desktop"
+    ".local/share/kwin/scripts/karousel"
+    ".local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
+    ".local/share/fonts/lockscreen"
+  )
+
+  # Auto-include active Zen Browser chrome CSS if present
+  local zen_css
+  for zen_css in "$HOME"/.config/zen/*/chrome/userChrome.css; do
+    if [[ -f "$zen_css" ]]; then
+      items+=("${zen_css#"$HOME"/}")
+    fi
+  done
+
+  if gh repo view "$repo" >/dev/null 2>&1; then
+    gh repo clone "$repo" "$tmp/repo" -- --depth=1 >/dev/null 2>&1
+  else
+    mkdir -p "$tmp/repo"
+    git -C "$tmp/repo" init -b main >/dev/null 2>&1
+    gh repo create "$repo" --private --description "CachyOS + KDE Plasma 6 + Noctalia + Ghostty dotfiles" --source="$tmp/repo" --remote=origin >/dev/null 2>&1
+  fi
+
+  # Refresh tracked dotfiles & package manifests cleanly
+  rm -rf "$tmp/repo/.config" "$tmp/repo/.local" "$tmp/repo/.gitconfig" "$tmp/repo/packages"
+  local count=0
+  for rel in "${items[@]}"; do
+    if [[ -e "$HOME/$rel" ]]; then
+      mkdir -p "$tmp/repo/$(dirname "$rel")"
+      cp -a "$HOME/$rel" "$tmp/repo/$rel"
+      ((count++)) || true
+    fi
+  done
+
+  # Export declarative native & AUR package lists for clean restores
+  if command -v pacman >/dev/null 2>&1; then
+    mkdir -p "$tmp/repo/packages"
+    pacman -Qqen | sort > "$tmp/repo/packages/native.txt"
+    pacman -Qqem | sort > "$tmp/repo/packages/aur.txt"
+  fi
+
+  write_readme > "$tmp/repo/README.md"
+
+  git -C "$tmp/repo" add -A
+  if git -C "$tmp/repo" diff --cached --quiet; then
+    echo "Already up to date on github.com/$repo ($count items + pkglists checked)."
+  else
+    git -C "$tmp/repo" commit -m "backup: update CachyOS dotfiles ($(date '+%Y-%m-%d %H:%M'))" >/dev/null 2>&1
+    git -C "$tmp/repo" push -u origin main >/dev/null 2>&1
+    echo "Pushed $count rice configs + package lists to private repo: https://github.com/$repo"
+    notify "Rice Backed Up" "Pushed $count configs & pkglists to private GitHub repo"
+  fi
+}
+
+restore_rice() {
+  local repo="YOUR_GITHUB_USER/cachyos-dotfiles"
+  if ! command -v git >/dev/null 2>&1 || ! command -v gh >/dev/null 2>&1; then
+    echo "Error: git and gh CLI are required for restore." >&2
+    return 1
+  fi
+  local tmp
+  tmp="$(mktemp -d /tmp/rice-restore-XXXXXX)"
+  trap 'rm -rf "$tmp"' RETURN
+
+  echo "Cloning $repo..."
+  gh repo clone "$repo" "$tmp/repo" -- --depth=1
+
+  if [[ -f "$tmp/repo/packages/native.txt" ]]; then
+    read -rp "Install missing native packages from packages/native.txt? [y/N] " ans
+    if [[ "${ans,,}" == "y" ]]; then
+      sudo pacman -S --needed - < "$tmp/repo/packages/native.txt"
+    fi
+  fi
+  if [[ -f "$tmp/repo/packages/aur.txt" ]] && command -v paru >/dev/null 2>&1; then
+    read -rp "Install missing AUR packages from packages/aur.txt? [y/N] " ans
+    if [[ "${ans,,}" == "y" ]]; then
+      paru -S --needed - < "$tmp/repo/packages/aur.txt"
+    fi
+  fi
+
+  read -rp "Copy tracked dotfiles into $HOME (overwrites matching files)? [y/N] " ans
+  if [[ "${ans,,}" != "y" ]]; then
+    echo "Aborted file copy."
+    return 0
+  fi
+
+  for top in .gitconfig .config .local; do
+    if [[ -e "$tmp/repo/$top" ]]; then
+      cp -a "$tmp/repo/$top" "$HOME/"
+    fi
+  done
+
+  chmod +x "$HOME"/.local/bin/rice* 2>/dev/null || true
+  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+  systemctl --user daemon-reload 2>/dev/null || true
+  systemctl --user enable --now noctalia.service rice-wallpaper-watch.path rice-power-watch.service rice-mic-guard.service 2>/dev/null || true
+  rm -f "$STATE_DIR/last_synced_wall"
+  "$HOME/.local/bin/rice" sync >/dev/null 2>&1 || true
+  echo "Restore complete! Log out and back in once so all KWin/shortcut changes load cleanly."
+}
+
+show_status() {
+  local img="${CURRENT_WALL:-$(get_active_wallpaper)}"
+  local tile_state sound_state
+  tile_state="$(kreadconfig6 --file kwinrc --group Plugins --key karouselEnabled 2>/dev/null || echo false)"
+  sound_state="off"
+  systemctl --user is-active --quiet wayvibes.service && sound_state="on ($SOUND_PACK @ $SOUND_VOL)"
+  echo "Context   : $CONTEXT"
+  echo "Wallpaper : $(basename "${img:-unknown}")"
+  echo "Mode      : $MODE"
+  echo "Palette   : ${SCHEME#scheme-}"
+  echo "Top Bar   : $PANEL_PRESET"
+  echo "Karousel  : $tile_state"
+  echo "Shader    : $GHOSTTY_SHADER"
+  echo "Sound     : $sound_state"
+  echo "Power     : $(is_on_ac && echo AC || echo Battery) (auto-eco: $POWER_AUTO)"
+  if [[ -f "$STATE_DIR/palette.json" ]] && command -v jq >/dev/null 2>&1; then
+    echo "Colors    :"
+    for key in primary secondary tertiary surface on_surface; do
+      local hex
+      hex="$(jq -r ".$key" "$STATE_DIR/palette.json")"
+      local r=$((16#${hex:1:2})) g=$((16#${hex:3:2})) b=$((16#${hex:5:2}))
+      printf "  \033[48;2;%d;%d;%dm    \033[0m  %-12s %s\n" "$r" "$g" "$b" "$key" "$hex"
+    done
+  fi
+}
+
+show_help() {
+  cat <<'EOF'
+rice — Sensory Context Engine & Dynamic Desktop Controller
+
+Usage:
+  rice ctx <mode>         Switch sensory context (focus, flow, chill, battery, status)
+  rice wall [name|path]   Pick wallpaper interactively (fzf+preview) or by name
+  rice next | prev        Cycle through wallpapers & recolor everything
+  rice random             Pick a random wallpaper & recolor everything
+  rice mode [dark|light]  Switch dark/light mode (or toggle with no arg)
+  rice scheme [name]      Change color personality (tonal-spot, vibrant, expressive,
+                          fidelity, neutral, monochrome, fruit-salad)
+  rice bar [style]        Control Noctalia bar & dock (islands, autohide, hide, show, toggle)
+  rice tile [on|off]      Toggle Karousel scrollable tiling
+  rice shader [name]      Switch Ghostty GPU cursor shader (cleave, arc, kintsugi, off)
+  rice sound [cmd]        Mechanical keyboard sound (on, off, toggle, pack <name>, vol <num>)
+  rice power [cmd]        Auto AC/Battery saver (auto, off, apply, status)
+  rice logo <wall|path>   Set Fastfetch logo (vagabond, wall, or custom PNG)
+  rice tui | gui          Open floating Matugen-themed FZF Command Palette
+  rice status             Show live context, hardware & color swatches
+  rice sync               Sync colors from your current KDE/Noctalia wallpaper
+  rice backup | restore   Backup or restore full dotfiles & package lists
+  rice guide              Read your plain-English shortcuts & setup cheat sheet
+EOF
+}
+
+case "${1:-help}" in
+  ctx|context)    set_context "${2:-status}" ;;
+  wall|wallpaper)
+    if [[ -n "${2:-}" ]]; then
+      set_wallpaper "$2"
+    else
+      pick_wallpaper_tui
+    fi
+    ;;
+  next)   cycle_wallpaper next ;;
+  prev)   cycle_wallpaper prev ;;
+  random) cycle_wallpaper random ;;
+  mode)   set_mode "${2:-toggle}" ;;
+  scheme|palette) set_scheme "${2:-}" ;;
+  bar|preset)     set_bar "${2:-toggle}" ;;
+  tile|tiling)    set_tiling "${2:-toggle}" ;;
+  shader)         set_shader "${2:-}" ;;
+  sound)          set_sound "${2:-toggle}" "${3:-}" ;;
+  power)          handle_power "${2:-status}" ;;
+  logo)           set_logo "${2:-}" ;;
+  tui)            tui_menu ;;
+  gui|menu)       gui_menu ;;
+  sync)           sync_from_kde ;;
+  backup)         backup_rice ;;
+  restore)        restore_rice ;;
+  guide|cheatsheet) show_guide ;;
+  status)         show_status ;;
+  help|-h|--help) show_help ;;
+  *)
+    echo "Unknown command: $1" >&2
+    show_help
+    exit 1
+    ;;
+esac

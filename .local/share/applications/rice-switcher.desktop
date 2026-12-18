@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Rice Switcher
+GenericName=Dynamic Theme & Wallpaper Switcher
+Comment=Switch wallpapers, Material You palettes, top bar styles, and auto-tiling
+Exec=rice gui
+Icon=preferences-desktop-color
+Terminal=false
+Categories=Settings;DesktopSettings;Utility;
+Keywords=theme;wallpaper;rice;matugen;color;tiling;

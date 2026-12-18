@@ -1,13 +1,10 @@
 [Unit]
-Description=Wayvibes mechanical keyboard sound daemon
-After=graphical-session.target pipewire-pulse.service
+Description=Wayvibes mechanical keyboard sound daemon (managed by rice)
+After=graphical-session.target pipewire.service pipewire-pulse.service
 
 [Service]
 Type=simple
-# Change SOUND_PACK to any folder inside ~/.local/share/wayvibes/soundpacks/
-Environment=SOUND_PACK=nk-cream
-Environment=SOUND_VOL=2.5
-ExecStart=/usr/bin/bash -lc 'exec /usr/bin/wayvibes "$HOME/.local/share/wayvibes/soundpacks/$SOUND_PACK" -v "$SOUND_VOL"'
+ExecStart=%h/.local/bin/rice-sound-daemon
 Restart=on-failure
 RestartSec=3
 

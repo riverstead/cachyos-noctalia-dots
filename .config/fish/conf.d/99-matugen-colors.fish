@@ -9,7 +9,7 @@ set -g fish_color_error f38ba8 --bold
 set -g fish_color_param edf0f7
 set -g fish_color_option f9e2af
 set -g fish_color_comment 8c92ac --italics
-set -g fish_color_selection --background=d4d4d4
+set -g fish_color_selection --background=990e2b
 set -g fish_color_operator 94e2d5
 set -g fish_color_escape f5c2e7
 set -g fish_color_autosuggestion 7f849c
@@ -21,7 +21,7 @@ set -g fish_pager_color_progress 94e2d5
 set -g fish_pager_color_prefix 89b4fa --bold --underline
 set -g fish_pager_color_completion edf0f7
 set -g fish_pager_color_description a6adc8
-set -g fish_pager_color_selected_background --background=d4d4d4
+set -g fish_pager_color_selected_background --background=990e2b
 
 # Dynamic Wallpaper Surface + High-Contrast Colorful Highlights for fzf
-set -gx FZF_DEFAULT_OPTS "--color=bg+:#2a2a2a,fg:#edf0f7,fg+:#f5f7ff,hl:#89b4fa,hl+:#7dcfff,info:#cba6f7,prompt:#a6e3a1,pointer:#f38ba8,marker:#f9e2af,spinner:#94e2d5,header:#fab387,border:#919191 --border=rounded --height=70% --layout=reverse"
+set -gx FZF_DEFAULT_OPTS "--color=bg+:#352626,fg:#edf0f7,fg+:#f5f7ff,hl:#89b4fa,hl+:#7dcfff,info:#cba6f7,prompt:#a6e3a1,pointer:#f38ba8,marker:#f9e2af,spinner:#94e2d5,header:#fab387,border:#a8898a --border=rounded --height=70% --layout=reverse"

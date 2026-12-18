@@ -7,6 +7,7 @@ After=plasma-kwin_wayland.service plasma-plasmashell.service
 [Service]
 Type=notify
 ExecStart=/usr/bin/noctalia
+KillMode=process
 Restart=on-failure
 RestartSec=2
 

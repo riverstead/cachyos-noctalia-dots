@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Native KWin Wayland Color Picker -> exact #RRGGBB clipboard + Noctalia OSD
+raw="$(gdbus call --session --dest org.kde.KWin --object-path /ColorPicker --method org.kde.kwin.ColorPicker.pick 2>/dev/null || true)"
+# gdbus returns e.g. "((uint32 4279308561,),)" — grab the value AFTER "uint32 ", never the "32"!
+val="$(printf '%s' "$raw" | sed -nE 's/.*uint32 ([0-9]+).*/\1/p')"
+[[ -z "$val" ]] && exit 0
+
+r=$(( (val >> 16) & 255 ))
+g=$(( (val >> 8) & 255 ))
+b=$(( val & 255 ))
+hex="$(printf '#%02x%02x%02x' "$r" "$g" "$b")"
+
+printf '%s' "$hex" | wl-copy
+noctalia msg clipboard-copy "$hex" >/dev/null 2>&1 || true
+noctalia msg osd-show "color-picker" "Copied $hex" >/dev/null 2>&1 || true

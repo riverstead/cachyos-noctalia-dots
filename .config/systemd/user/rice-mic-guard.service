@@ -1,0 +1,12 @@
+[Unit]
+Description=Auto-mute Wayvibes when a real microphone is active (PipeWire)
+After=pipewire-pulse.service wayvibes.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/rice-mic-guard
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

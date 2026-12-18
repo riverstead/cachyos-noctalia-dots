@@ -14,6 +14,7 @@ $git_branch\
 $git_status\
 $python\
 $nodejs\
+$bun\
 $rust\
 $docker_context\
 \n[╰─](outline)$character"""
@@ -30,7 +31,7 @@ Arch = "  "
 Linux = "  "
 
 [directory]
-style = "bold bg:surface_high fg:#f5f7ff"
+style = "bold bg:surface_high fg:on_surface"
 format = "[$path ]($style)"
 truncation_length = 3
 truncation_symbol = "…/"
@@ -56,6 +57,11 @@ symbol = ""
 style = "fg:#a6e3a1 bold"
 format = " [ $symbol ($version) ]($style)"
 
+[bun]
+symbol = ""
+style = "fg:#f5c2e7 bold"
+format = " [ $symbol ($version) ]($style)"
+
 [rust]
 symbol = ""
 style = "fg:#fab387 bold"
@@ -74,7 +80,7 @@ format = "[󱎫 $duration ]($style)"
 [time]
 disabled = false
 time_format = "%H:%M"
-style = "fg:#cdd6f4"
+style = "fg:on_surface_variant"
 format = "[󰥔 $time]($style)"
 
 [character]
