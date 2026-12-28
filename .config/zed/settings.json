@@ -1,8 +1,5 @@
 // Zed settings — Dynamic Material You (synced live via Matugen + `rice`)
 {
-  "session": {
-    "trust_all_worktrees": true
-  },
   "base_keymap": "VSCode",
   "telemetry": {
     "diagnostics": false,

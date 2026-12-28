@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <!-- Live 3-tone dynamic swatch gradients (Primary / Secondary / Tertiary) -->
+    <linearGradient id="swatch1" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="{{colors.primary.default.hex}}"/>
+      <stop offset="100%" stop-color="{{colors.primary_container.default.hex}}"/>
+    </linearGradient>
+
+    <linearGradient id="swatch2" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="{{colors.secondary.default.hex}}"/>
+      <stop offset="100%" stop-color="{{colors.secondary_container.default.hex}}"/>
+    </linearGradient>
+
+    <linearGradient id="swatch3" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="{{colors.tertiary.default.hex}}"/>
+      <stop offset="100%" stop-color="{{colors.tertiary_container.default.hex}}"/>
+    </linearGradient>
+
+    <!-- Soft inter-card depth shadow -->
+    <filter id="cardDrop" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="1.8" stdDeviation="1.8" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Frameless, full-bleed 3-Card Studio Swatch Fan (pivoting from 20, 47) -->
+  <g filter="url(#cardDrop)">
+    <!-- Back swatch (Tertiary, 62 deg) -->
+    <g transform="rotate(62 20 47)">
+      <rect x="10.5" y="9" width="19" height="46" rx="5.5" fill="url(#swatch3)" stroke="{{colors.surface.default.hex}}" stroke-width="1.3"/>
+      <line x1="14.5" y1="16.5" x2="25.5" y2="16.5" stroke="{{colors.on_tertiary.default.hex}}" stroke-width="1.7" stroke-linecap="round" opacity="0.32"/>
+    </g>
+
+    <!-- Middle swatch (Secondary, 31 deg) -->
+    <g transform="rotate(31 20 47)">
+      <rect x="10.5" y="9" width="19" height="46" rx="5.5" fill="url(#swatch2)" stroke="{{colors.surface.default.hex}}" stroke-width="1.3"/>
+      <line x1="14.5" y1="16.5" x2="25.5" y2="16.5" stroke="{{colors.on_secondary.default.hex}}" stroke-width="1.7" stroke-linecap="round" opacity="0.32"/>
+    </g>
+
+    <!-- Front hero swatch (Primary, upright 0 deg) -->
+    <g>
+      <rect x="10.5" y="9" width="19" height="46" rx="5.5" fill="url(#swatch1)" stroke="{{colors.surface.default.hex}}" stroke-width="1.4"/>
+      <!-- Subtle top specular edge -->
+      <path d="M 14.5 11.2 L 25.5 11.2" stroke="{{colors.on_surface.default.hex}}" stroke-width="1.6" stroke-linecap="round" opacity="0.48"/>
+      <!-- Minimal Pantone swatch notches -->
+      <line x1="14.5" y1="28.5" x2="25.5" y2="28.5" stroke="{{colors.on_primary.default.hex}}" stroke-width="1.7" stroke-linecap="round" opacity="0.35"/>
+      <line x1="14.5" y1="33" x2="22" y2="33" stroke="{{colors.on_primary.default.hex}}" stroke-width="1.7" stroke-linecap="round" opacity="0.25"/>
+    </g>
+  </g>
+
+  <!-- Machined pivot eyelet -->
+  <circle cx="20" cy="46.5" r="4.6" fill="{{colors.surface.default.hex}}" stroke="{{colors.on_surface.default.hex}}" stroke-width="1.4" stroke-opacity="0.85"/>
+  <circle cx="20" cy="46.5" r="1.8" fill="{{colors.primary.default.hex}}"/>
+</svg>

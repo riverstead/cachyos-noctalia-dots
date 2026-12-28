@@ -1,0 +1,44 @@
+[metadata]
+name = "docker"
+description = "Browse Docker containers with status and tail-30 logs preview"
+requirements = ["docker"]
+
+[source]
+command = [
+  { name = "All", run = "docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.ID}}'" },
+  { name = "Running", run = "docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.ID}}'" },
+]
+shell = "bash"
+output = "{split:\t:0}"
+
+[preview]
+command = """
+docker ps -a --filter "name=^{split:\t:0}$" --format 'Container: {{.Names}}
+Image:     {{.Image}}
+Status:    {{.Status}}
+Ports:     {{.Ports}}'
+printf '\\n--- logs (last 30 lines) ---\\n'
+docker logs --tail 30 '{split:\t:0}' 2>&1
+"""
+shell = "bash"
+
+[ui]
+preview_panel = { header = "Container: {split:\t:0}" }
+
+[actions.logs]
+description = "Follow container logs"
+command = "docker logs -f --tail 50 '{split:\t:0}'"
+shell = "bash"
+mode = "execute"
+
+[actions.shell]
+description = "Open interactive shell inside container"
+command = "docker exec -it '{split:\t:0}' sh"
+shell = "bash"
+mode = "execute"
+
+[actions.restart]
+description = "Restart container"
+command = "docker restart '{split:\t:0}'"
+shell = "bash"
+mode = "execute"

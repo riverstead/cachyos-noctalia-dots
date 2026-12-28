@@ -1,0 +1,8 @@
+{
+  "output": {
+    "blocklist": [
+      "wayvibes"
+    ],
+    "plugins_order": []
+  }
+}

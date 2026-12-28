@@ -1,0 +1,29 @@
+[metadata]
+name = "pacman"
+description = "Search installed Arch/CachyOS packages with pacman -Qi preview"
+requirements = ["pacman"]
+
+[source]
+command = [
+  { name = "Installed", run = "pacman -Qq" },
+  { name = "Explicit", run = "pacman -Qqe" },
+  { name = "Foreign (AUR)", run = "pacman -Qqm" },
+]
+
+[preview]
+command = "pacman -Qi '{}'"
+
+[ui]
+preview_panel = { header = "Package: {}" }
+
+[actions.files]
+description = "List files owned by package"
+command = "pacman -Ql '{}' | less"
+shell = "bash"
+mode = "execute"
+
+[actions.remove]
+description = "Remove package and unneeded dependencies (pacman -Rns)"
+command = "sudo pacman -Rns '{}'"
+shell = "bash"
+mode = "execute"

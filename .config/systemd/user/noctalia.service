@@ -1,15 +1,15 @@
 [Unit]
-Description=Noctalia Wayland shell (KDE Plasma 6)
+Description=Noctalia Wayland shell (KDE Plasma 6 / Umbriel)
 Documentation=https://github.com/noctalia-dev/noctalia
-PartOf=plasma-workspace-wayland.target graphical-session.target
-After=plasma-kwin_wayland.service plasma-plasmashell.service
+PartOf=graphical-session.target
+Before=graphical-session.target
+After=plasma-kwin_wayland.service plasma-plasmashell.service umbriel.service
 
 [Service]
 Type=notify
 ExecStart=/usr/bin/noctalia
-KillMode=process
 Restart=on-failure
 RestartSec=2
 
 [Install]
-WantedBy=plasma-workspace-wayland.target
+WantedBy=plasma-workspace-wayland.target umbriel-session.target

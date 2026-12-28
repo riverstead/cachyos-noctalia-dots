@@ -1,17 +1,21 @@
 # ============================================================================
-# Noctalia Configuration — Frosted Glass + Dynamic Material You (KWin)
-# Tip: Click the Noctalia Settings icon on the top bar to customize visually!
+# Noctalia 5.8 Configuration — Umbriel Adaptive Hybrid Showcase (CachyOS)
+# Floating Frosted Obsidian Islands · Editorial Depth Clock · Lockscreen
+# Tip: Validate with `noctalia config validate`
 # ============================================================================
 
 [theme]
 mode = "dark"
 pure_black_dark = false
-source = "custom"
-custom_palette = "Vagabond-Ink"
-wallpaper_scheme = "m3-tonal-spot"
+source = "wallpaper"
+custom_palette = "Ink-Crimson"
+wallpaper_scheme = "faithful"
 
 [theme.templates]
-builtin_ids = ["luciole"]
+builtin_ids = ["luciole", "umbriel", "gtk3", "gtk4", "kcolorscheme"]
+community_ids = ["papirus-icons", "bat", "fzf", "eza", "micro", "cachyos-pi", "qbittorrent", "opencode"]
+enable_builtin_templates = true
+enable_community_templates = true
 
 [backdrop]
 enabled = true
@@ -22,22 +26,41 @@ tint_intensity = 0.55
 # Shell Surfaces, Popups, Launcher & Control Center — Crisp Solid Obsidian UI
 # ============================================================================
 [shell]
-corner_radius_scale = 1.15
-button_borders = false
+launch_apps_as_systemd_services = true
+avatar_path = "~/.config/fastfetch/musashi-master.png"
+circular_avatar = true
+date_format = "%A, %d %b %Y"
+corner_radius_scale = 1.0
+button_borders = true
 card_borders = true
 input_borders = true
 popup_borders = true
 popup_shadows = true
 settings_window_translucent = false
 show_location = false
+umbriel_audio_provider_enabled = false
+umbriel_overview_close_on_launch_enabled = true
+umbriel_overview_type_to_launch_enabled = true
 
 [shell.animation]
 enabled = true
 speed = 1.25
 
+[shell.greeter_sync]
+auto_sync = true
+
 [shell.shadow]
-alpha = 0.45
+alpha = 0.48
 direction = "down"
+
+[shell.window_switcher]
+style = "carousel"
+mru = true
+show_all_outputs = true
+show_app_icon = true
+show_caption = true
+show_count = true
+colorize_icons = false
 
 [shell.panel]
 transparency_mode = "solid"
@@ -45,12 +68,13 @@ borders = true
 border_color = "outline_variant"
 border_width = 1.0
 shadow = true
-list_item_background = false
+list_item_background = true
 floating_offset = 10
 launcher_placement = "floating"
 launcher_position = "center"
 control_center_placement = "floating"
 control_center_position = "auto"
+open_near_click_control_center = true
 session_placement = "floating"
 session_position = "auto"
 wallpaper_placement = "floating"
@@ -61,16 +85,25 @@ clipboard_position = "center"
 [shell.launcher]
 layout = "simple"
 search_position = "top"
-compact = true
-width = 580
+compact = false
+width = 640
+categories = true
+category_icons_only = true
+show_app_actions = true
 show_app_origin_indicator = false
+pinned = [
+  "dev.noctalia.luciole",
+  "app.zen_browser.zen",
+  "dev.zed.Zed",
+  "com.mitchellh.ghostty",
+]
 
 [control_center]
 sidebar = "compact"
 sidebar_section = "compact"
-width = 710
-hidden_tabs = ["system", "weather", "calendar"]
-show_avatar_border = false
+width = 740
+hidden_tabs = ["weather"]
+show_avatar_border = true
 show_shortcut_labels = true
 
 [control_center.media]
@@ -80,52 +113,227 @@ show_visualizer = true
 enabled = false
 
 [notification]
-background_opacity = 0.88
+background_opacity = 0.96
 border = true
 border_color = "outline_variant"
 border_width = 1.0
+position = "top_right"
+width = 340
+offset_x = 14
+offset_y = 10
+max_visible = 4
+newest_on_edge = true
+history_retention_hours = 24
+group_by_app = true
+collapse_on_dismiss = true
+keep_dismissed_in_history = true
+show_app_name = true
+show_actions = true
+show_progress_bar = true
 
 [osd]
-background_opacity = 0.88
+background_opacity = 0.96
 border = true
 border_color = "outline_variant"
 border_width = 1.0
+position = "bottom_center"
+position_vertical = "bottom_center"
+offset_y = 64
+hide_delay_ms = 1100
+
+[shell.screenshot]
+directory = "~/Pictures/Screenshots"
+freeze_screen = true
+copy_to_clipboard = true
+save_to_file = true
+remember_last_region = false
 
 [wallpaper]
 enabled = true
 directory = "~/Pictures/Wallpapers"
 fill_mode = "crop"
+transition = ["disc", "fade"]
+transition_duration = 750.0
+
+[wallpaper.default]
+path = ""
+
+# ============================================================================
+# Editorial Lockscreen — Boxless Typography + Battery + Native Media + Pill Unlock
+# ============================================================================
+[lockscreen]
+enabled = true
+blur_intensity = 0.18
+tint_intensity = 0.24
+tint_color = "surface"
+lock_before_suspend = true
 transition = ["fade", "disc"]
 transition_duration = 700.0
 
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = [
+  "lock_battery",
+  "lock_clock",
+  "lock_date",
+  "lockscreen-login-box@eDP-1",
+  "lock_vis",
+]
+
+[lockscreen_widgets.grid]
+cell_size = 16
+major_interval = 4
+visible = false
+
+[lockscreen_widgets.widget.lock_battery]
+type = "yocraft/battery-widget:widget"
+output = "eDP-1"
+cx = 1438.0
+cy = 48.0
+box_width = 136.0
+box_height = 42.0
+placement_width = 1536.0
+placement_height = 864.0
+rotation = 0.0
+
+[lockscreen_widgets.widget.lock_battery.settings]
+layout = "horizontal"
+show_glyph = true
+show_label = true
+label_content = "percent"
+hide_plugged = false
+hide_full = false
+color = "on_surface"
+charging_color = "primary"
+warning_color = "error"
+battery = "auto"
+
+[lockscreen_widgets.widget.lock_clock]
+type = "clock"
+output = "eDP-1"
+cx = 768.0
+cy = 200.0
+box_width = 620.0
+box_height = 185.0
+placement_width = 1536.0
+placement_height = 864.0
+rotation = 0.0
+
+[lockscreen_widgets.widget.lock_clock.settings]
+format = "{:%H:%M}"
+font_family = "Cinzel"
+clock_style = "digital"
+color = "on_surface"
+background_opacity = 0.0
+shadow = true
+
+[lockscreen_widgets.widget.lock_date]
+type = "clock"
+output = "eDP-1"
+cx = 768.0
+cy = 298.0
+box_width = 520.0
+box_height = 42.0
+placement_width = 1536.0
+placement_height = 864.0
+rotation = 0.0
+
+[lockscreen_widgets.widget.lock_date.settings]
+format = "{:%A  ·  %d %B %Y}"
+font_family = "Cormorant Garamond"
+clock_style = "digital"
+color = "primary"
+background_opacity = 0.0
+shadow = true
+
+[lockscreen_widgets.widget."lockscreen-login-box@eDP-1"]
+type = "login_box"
+output = "eDP-1"
+cx = 768.0
+cy = 672.0
+box_width = 760.0
+box_height = 192.0
+placement_width = 1536.0
+placement_height = 864.0
+rotation = 0.0
+
+[lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
+background_color = "surface_container"
+background_opacity = 0.0
+background_radius = 20.0
+center_password_text = true
+input_opacity = 0.86
+input_radius = 32.0
+layout = "regular"
+show_caps_lock = true
+show_keyboard_layout = false
+show_login_button = false
+show_media = true
+show_media_controls = true
+show_password_reveal = true
+show_session_buttons = true
+show_unlock_hint = true
+show_weather = false
+
+[lockscreen_widgets.widget.lock_vis]
+type = "audio_visualizer"
+output = "eDP-1"
+cx = 768.0
+cy = 834.0
+box_width = 540.0
+box_height = 38.0
+placement_width = 1536.0
+placement_height = 864.0
+rotation = 0.0
+
+[lockscreen_widgets.widget.lock_vis.settings]
+bands = 36
+mirrored = true
+centered = true
+show_wave = true
+show_when_idle = false
+color_1 = "primary"
+color_2 = "tertiary"
 
 # ============================================================================
-# Bottom Dock — Floating Frosted OLED Dock with macOS-Style Magnification
+# Desktop Widgets — Disabled (Clean, Uncluttered Wallpaper Canvas)
+# ============================================================================
+[desktop_widgets]
+enabled = false
+schema_version = 2
+
+# ============================================================================
+# Bottom Dock — Sculptural Floating Obsidian Pill Dock
 # ============================================================================
 [dock]
 enabled = true
 position = "bottom"
-margin_edge = 10
+margin_edge = 12
 margin_ends = 0
-radius = 18
-radius_top_left = 18
-radius_top_right = 18
-radius_bottom_left = 18
-radius_bottom_right = 18
+radius = 22
+radius_top_left = 22
+radius_top_right = 22
+radius_bottom_left = 22
+radius_bottom_right = 22
 concave_edge_corners = false
-background_opacity = 0.84
-compositor_blur = true
+background_opacity = 0.95
+compositor_blur = false
 border = "outline_variant"
-border_width = 0.85
+border_width = 1.0
 shadow = true
 icon_size = 36
-icon_saturation = 0.82
+icon_saturation = 0.85
 icon_shadow = true
-item_spacing = 8
-cross_axis_padding = 8
-main_axis_padding = 14
+item_spacing = 12
+cross_axis_padding = 10
+main_axis_padding = 18
 magnification = true
-magnification_scale = 1.22
+magnification_scale = 1.18
+active_opacity = 1.0
+active_scale = 1.0
+inactive_opacity = 0.90
+inactive_scale = 0.92
 show_running = true
 show_dots = true
 show_instance_count = false
@@ -135,21 +343,22 @@ auto_hide_reveal_delay_ms = 60
 reserve_space = false
 pinned = [
   "dev.noctalia.luciole",
-  "firefox",
+  "app.zen_browser.zen",
+  "dev.zed.Zed",
   "com.mitchellh.ghostty",
   "rice-switcher",
 ]
 
 # ============================================================================
-# Top Bar — Floating Sumi-Ink Islands (Zero Horizontal Seam Over Black Canvas)
+# Top Bar — Architectural Floating Obsidian Islands
 # ============================================================================
 [bar.default]
 position = "top"
-thickness = 32
-margin_edge = 2
-margin_ends = 8
+thickness = 36
+margin_edge = 8
+margin_ends = 14
 padding = 4
-widget_spacing = 8
+widget_spacing = 10
 radius = 0
 radius_top_left = 0
 radius_top_right = 0
@@ -160,57 +369,103 @@ background_opacity = 0.0
 compositor_blur = false
 border = "outline_variant"
 border_width = 0.0
-shadow = false
+shadow = true
+contact_shadow = true
 font_weight = 500
 hover_highlight = true
 
 # Floating obsidian pill capsules with whisper-thin rim
 capsule = true
 capsule_fill = "surface_container"
-capsule_opacity = 0.86
-capsule_padding = 11.0
-capsule_thickness = 0.88
-capsule_border_width = 0.75
+capsule_opacity = 0.96
+capsule_padding = 13.0
+capsule_thickness = 0.90
+capsule_border_width = 1.0
 
-start = ["group:quick_start", "workspaces", "media"]
+start = [
+  "group:workspace_hub",
+  "media",
+]
 center = ["clock"]
-end = ["group:utilities", "group:hardware", "group:system"]
+end = ["group:utilities", "group:sysmon", "group:hardware", "group:system"]
 
 [[bar.default.capsule_group]]
-id = "quick_start"
-members = ["launcher", "wallpaper"]
+id = "workspace_hub"
+members = [
+  "launcher",
+  "wallpaper",
+  "workspaces",
+  "samxu29/umbriel-scratchpad:bar",
+]
 fill = "surface_container"
-opacity = 0.86
-border_width = 0.75
+opacity = 0.96
+border_width = 1.0
+padding = 8.0
 
 [[bar.default.capsule_group]]
 id = "utilities"
-members = ["tray", "rxtsel/portctl:indicator", "8bury/mini-docker:mini-docker", "clipboard", "notifications"]
+members = [
+  "notifications",
+  "clipboard",
+  "rxtsel/portctl:indicator",
+  "tray",
+]
 fill = "surface_container"
-opacity = 0.86
-border_width = 0.75
+opacity = 0.96
+border_width = 1.0
+padding = 8.0
 accordion = true
 accordion_direction = "start"
+
+[[bar.default.capsule_group]]
+id = "sysmon"
+members = ["cpu", "ram"]
+fill = "surface_container"
+opacity = 0.96
+border_width = 1.0
+padding = 8.0
 
 [[bar.default.capsule_group]]
 id = "hardware"
 members = ["network", "bluetooth", "volume", "brightness", "battery"]
 fill = "surface_container"
-opacity = 0.86
-border_width = 0.75
+opacity = 0.96
+border_width = 1.0
+padding = 8.0
 
 [[bar.default.capsule_group]]
 id = "system"
 members = ["control-center", "session"]
 fill = "surface_container"
-opacity = 0.86
-border_width = 0.75
+opacity = 0.96
+border_width = 1.0
+padding = 8.0
 
 # --- Individual Widget Tuning -----------------------------------------------
 [widget.launcher]
 type = "launcher"
 custom_image = "/usr/share/icons/hicolor/scalable/apps/org.cachyos.hello.svg"
 custom_image_colorize = true
+
+[widget.cpu]
+type = "sysmon"
+stat = "cpu_usage"
+custom_image = "~/.config/noctalia/icons/cpu.svg"
+custom_image_colorize = true
+show_glyph = true
+show_value = true
+visualization = "none"
+label_show_units = true
+
+[widget.ram]
+type = "sysmon"
+stat = "ram_used"
+custom_image = "~/.config/noctalia/icons/ram.svg"
+custom_image_colorize = true
+show_glyph = true
+show_value = true
+visualization = "none"
+label_show_units = true
 
 [widget.clock]
 type = "clock"
@@ -222,10 +477,20 @@ hide_when_no_media = true
 circular_album_art = true
 rotate_album_art = true
 show_progress = false
-title_scroll = "while_playing"
-art_size = 18.0
-max_length = 260.0
-min_length = 80.0
+title_scroll = "none"
+art_size = 20.0
+max_length = 185.0
+min_length = 90.0
+
+[widget.notifications]
+type = "notifications"
+show_glyph = true
+hide_when_no_unread = false
+
+[widget."samxu29/umbriel-scratchpad:bar"]
+show_label = false
+group_capsule = false
+icon_size = 18.0
 
 [widget.network]
 type = "network"
@@ -245,39 +510,38 @@ show_label = false
 type = "battery"
 show_label = true
 
-# Use KDE Plasma's native session shutdown/logout commands so KWin exits cleanly
-# (prevents zombie kwin_wayland sessions that freeze when logging back in!)
+# Compositor-aware session actions (KDE Plasma 6 / Umbriel + Noctalia)
 [[shell.session.actions]]
 action = "lock"
-command = "loginctl lock-session"
+command = "sh -c '$HOME/.local/bin/session-ctl lock'"
 enabled = true
 shortcut = "1"
 variant = "default"
 
 [[shell.session.actions]]
 action = "logout"
-command = "qdbus6 org.kde.Shutdown /Shutdown logout"
+command = "sh -c '$HOME/.local/bin/session-ctl logout'"
 enabled = true
 shortcut = "2"
 variant = "default"
 
 [[shell.session.actions]]
 action = "lock_and_suspend"
-command = "systemctl suspend"
+command = "sh -c '$HOME/.local/bin/session-ctl suspend'"
 enabled = true
 shortcut = "3"
 variant = "default"
 
 [[shell.session.actions]]
 action = "reboot"
-command = "qdbus6 org.kde.Shutdown /Shutdown logoutAndReboot"
+command = "sh -c '$HOME/.local/bin/session-ctl reboot'"
 enabled = true
 shortcut = "4"
 variant = "default"
 
 [[shell.session.actions]]
 action = "shutdown"
-command = "qdbus6 org.kde.Shutdown /Shutdown logoutAndShutdown"
+command = "sh -c '$HOME/.local/bin/session-ctl shutdown'"
 enabled = true
 shortcut = "5"
 variant = "destructive"

@@ -3,104 +3,131 @@
   "logo": {
     "type": "kitty-direct",
     "source": "~/.cache/rice/fetch-logo.png",
-    "width": 28,
-    "height": 16,
+    "width": 24,
+    "height": 17,
     "padding": {
       "top": 0,
       "left": 1,
-      "right": 3
+      "right": 2
     }
   },
   "display": {
     "separator": "  ",
     "disableLinewrap": true,
+    "size": {
+      "ndigits": 1
+    },
     "color": {
-      "keys": "38;2;137;180;250",
-      "title": "1;38;2;125;207;255",
+      "keys": "38;2;124;179;245",
+      "title": "1;38;2;111;209;204",
       "output": "38;2;{{colors.on_surface.default.red}};{{colors.on_surface.default.green}};{{colors.on_surface.default.blue}}",
       "separator": "38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}"
+    },
+    "bar": {
+      "char": {
+        "elapsed": "━",
+        "total": "─"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "auto",
+        "total": "38;2;{{colors.outline_variant.default.red}};{{colors.outline_variant.default.green}};{{colors.outline_variant.default.blue}}"
+      },
+      "width": 6
+    },
+    "percent": {
+      "type": 3,
+      "color": {
+        "green": "38;2;134;212;150",
+        "yellow": "38;2;235;201;122",
+        "red": "38;2;243;117;130"
+      }
     }
   },
   "modules": [
     {
       "type": "title",
       "color": {
-        "user": "1;38;2;125;207;255",
+        "user": "1;38;2;111;209;204",
         "at": "38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}",
-        "host": "1;38;2;203;166;247"
+        "host": "1;38;2;193;155;245"
       }
     },
     {
       "type": "custom",
-      "format": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}──────────────────────────────────────{#}"
+      "format": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}╭─ {#}{#1;38;2;111;209;204}system{#}{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}} ─────────────────────────────────{#}"
     },
     {
       "type": "os",
-      "key": "  os    ",
-      "keyColor": "38;2;125;207;255"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;111;209;204}󸀀 os    {#}"
     },
     {
       "type": "kernel",
-      "key": "  kernel",
-      "keyColor": "38;2;137;180;250"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;124;179;245}󸀁 kernel{#}"
     },
     {
       "type": "de",
-      "key": "  de    ",
-      "keyColor": "38;2;203;166;247"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;162;166;252}󸀂 de    {#}"
     },
     {
       "type": "wm",
-      "key": "  wm    ",
-      "keyColor": "38;2;245;194;231"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;193;155;245}󸀃 wm    {#}"
     },
     {
       "type": "shell",
-      "key": "  shell ",
-      "keyColor": "38;2;148;226;213"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;212;181;255}󸀄 shell {#}"
     },
     {
       "type": "terminal",
-      "key": "󰆍  term  ",
-      "keyColor": "38;2;166;227;161"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;139;229;224}󸀅 term  {#}"
     },
     {
       "type": "packages",
-      "key": "󰏖  pkgs  ",
-      "keyColor": "38;2;249;226;175"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;134;212;150}󸀆 pkgs  {#}"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}├─ {#}{#1;38;2;235;201;122}hardware{#}{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}} ───────────────────────────────{#}"
     },
     {
       "type": "cpu",
-      "key": "  cpu   ",
-      "keyColor": "38;2;250;179;135",
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;235;201;122}󸀇 cpu   {#}",
       "format": "Core {name~27} ({cores-logical}) @ {freq-max}"
     },
     {
       "type": "gpu",
-      "key": "󰢮  gpu   ",
-      "keyColor": "38;2;247;158;152",
-      "format": "{name} @ {frequency} [{type}]"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;242;163;116}󸀈 gpu   {#}",
+      "format": "{name} @ {frequency}"
     },
     {
       "type": "memory",
-      "key": "  mem   ",
-      "keyColor": "38;2;243;139;168"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;255;143;155}󸀉 mem   {#}",
+      "format": "{used} / {total} {percentage-bar} {percentage}"
+    },
+    {
+      "type": "swap",
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;193;155;245}󰓡 swap  {#}",
+      "format": "{used} / {total} {percentage-bar} {percentage}"
     },
     {
       "type": "disk",
-      "key": "󰋊  disk  ",
-      "keyColor": "38;2;235;160;172",
-      "format": "{size-used} / {size-total} ({size-percentage}) [{?name}{name}{?}{/name}{mountpoint}{/}]"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;243;117;130}󸀊 disk  {#}",
+      "format": "{size-used} / {size-total} {size-percentage-bar} {size-percentage}"
     },
     {
       "type": "uptime",
-      "key": "󰅐  up    ",
-      "keyColor": "38;2;166;227;161"
+      "key": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}│{#} {#38;2;134;212;150}󸀋 up    {#}"
     },
-    "break",
     {
-      "type": "colors",
-      "symbol": "circle"
+      "type": "custom",
+      "format": "{#38;2;{{colors.outline.default.red}};{{colors.outline.default.green}};{{colors.outline.default.blue}}}╰──────────────────────────────────────────{#}"
+    },
+    {
+      "type": "custom",
+      "format": "  {#38;2;243;117;130}▀▀{#}  {#38;2;242;163;116}▀▀{#}  {#38;2;235;201;122}▀▀{#}  {#38;2;134;212;150}▀▀{#}  {#38;2;111;209;204}▀▀{#}  {#38;2;124;179;245}▀▀{#}  {#38;2;193;155;245}▀▀{#}  {#38;2;255;143;155}▀▀{#}"
     }
   ]
 }

@@ -19,6 +19,6 @@ upower --monitor 2>/dev/null | while IFS= read -r _line; do
   cur_state="$(get_ac_state)"
   if [[ "$cur_state" != "$last_state" ]]; then
     last_state="$cur_state"
-    $HOME/.local/bin/rice power apply >/dev/null 2>&1 || true
+    "$HOME/.local/bin/rice" power apply >/dev/null 2>&1 || true
   fi
 done

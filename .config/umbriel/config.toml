@@ -1,0 +1,424 @@
+# ==============================================================================
+# Umbriel 1.1.0 + Noctalia 5.8 Adaptive Hybrid Blueprint (CachyOS / Arch Linux)
+# Double Borders · Selective Frosted Glass · GLSL Shaders · Context-Aware via `rice`
+# Validate offline with: umbriel config validate
+# ==============================================================================
+
+# ==============================================================================
+# Includes (live-reloaded on change)
+# ==============================================================================
+[include]
+files = []
+
+[include.optional]
+files = ["rice-fx.toml", "noctalia.toml"]
+
+# ==============================================================================
+# General & Polkit (Noctalia is managed by noctalia.service, NOT autostart)
+# ==============================================================================
+[general]
+autostart = ["/usr/lib/polkit-kde-authentication-agent-1"]
+focus_on_activate = true
+xwayland = true
+xwayland_native_resolution = true
+xwayland_xsettings = true
+nvidia_sync_workaround = false
+
+# ==============================================================================
+# Environment (Native Wayland @ 1.25x for Electron, Zen, Qt & SDL)
+# ==============================================================================
+[environment]
+# LANG = "en_US.UTF-8"  # Uncomment if your /etc/locale.conf lacks a .UTF-8 suffix (needed by btop)
+ELECTRON_OZONE_PLATFORM_HINT = "auto"
+MOZ_ENABLE_WAYLAND = "1"
+QT_QPA_PLATFORM = "wayland;xcb"
+QT_QPA_PLATFORMTHEME = "kde"
+SDL_VIDEODRIVER = "wayland"
+
+# ==============================================================================
+# Display & Scaling (HP i7-1260P Intel Iris Xe, 1920x1080@60 @ 1.25x)
+# ==============================================================================
+[output.eDP-1]
+mode = "1920x1080@60"
+position = [0, 0]
+scale = 1.25
+direct_scanout = true
+vrr = "disabled"
+hdr = "off"
+workspace_axis = "vertical"
+workspaces = "dynamic"
+min_workspaces = 1
+
+# ==============================================================================
+# Input (Natural Scroll ON for Synaptics Touchpad, OFF for Mouse)
+# ==============================================================================
+[input.cursor]
+theme = "Bibata-Modern-Classic"
+size = 24
+hardware_cursor = true
+hide_when_typing = true
+hide_timeout_ms = 4000
+
+[input.keyboard]
+numlock_toggle = true
+
+[input.mouse]
+natural_scroll = false
+accel_profile = "adaptive"
+scroll_factor = 3.0
+
+# Example per-device sensitivity override:
+# [[input.device]]
+# name = "Your Mouse Name"
+# sensitivity = -0.6
+
+[input.touchpad]
+enabled = true
+natural_scroll = true
+tap = true
+tap_and_drag = true
+disable_while_typing = true
+click_method = "clickfinger"
+scroll_method = "two_finger"
+accel_profile = "adaptive"
+sensitivity = 0.55
+
+[input.touchpad.gestures.three_finger]
+up = "workspaces"
+down = "workspaces"
+left = "workspaces"
+right = "workspaces"
+
+[input.touchpad.gestures.four_finger]
+up = "overview"
+down = "overview_spread"
+left = "none"
+right = "none"
+
+# ==============================================================================
+# Appearance — Editorial Double Borders & Soft Depth Shadows
+# (Blur, Shaders & Motion are dynamically controlled via rice-fx.toml)
+# ==============================================================================
+[appearance]
+border_width = 2
+outer_border_width = 2
+corner_radius = 12
+prefer_no_csd = true
+opaque_fullscreen = true
+drag_opacity = 0.85
+
+[appearance.shadow]
+enabled = true
+offset_x = 0
+offset_y = 8
+softness = 18
+
+[appearance.title_bar]
+mode = "off"
+
+[appearance.tab_bar]
+style = "titles"
+font = "Inter 10"
+height = 26
+padding = 10
+tab_gap = 4
+corner_radius = 8
+visible = true
+hide_when_single = true
+max_tabs = 6
+overflow = "scroll"
+
+# ==============================================================================
+# Overview & Animations (Layers Animation Disabled so Noctalia Animates Smoothly)
+# ==============================================================================
+[overview]
+titles = true
+close_buttons = true
+right_button_pan = true
+zoom = 0.5
+
+[overview.spread]
+all_workspaces = true
+all_outputs = true
+workspace_strip = true
+
+[hot_corners.top_left]
+enabled = true
+delay_ms = 500
+action = "overview-open"
+
+[animation.layers]
+enabled = false
+
+[animation.dialogs]
+enabled = true
+dim = 0.25
+duration_ms = 170
+curve = "snappy"
+
+# ==============================================================================
+# Layout — Scrolling Default + On-the-Fly Workspace Mode Cycling (Mod+Y)
+# ==============================================================================
+[layout]
+mode = "scrolling"
+gap = 8
+extent_presets = [0.333, 0.5, 0.667, 1.0]
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+center_focused = "on_overflow"
+center_on_overview_select = true
+center_underfull_strip = true
+
+[layout.tabs]
+default_display = "normal"
+new_tab_position = "after_active"
+middle_click_closes = true
+scroll_switches_tabs = true
+
+[layout.stacking]
+drop_zones = true
+
+[layout.stacking.drop_zone_actions]
+top = "maximize"
+
+# ==============================================================================
+# Named Scratchpads (v1.1.0 — capture_launches=false prevents trapping links)
+# ==============================================================================
+[[scratchpad]]
+name = "quick"
+hide_when_empty = true
+capture_launches = false
+proportional_size = true
+modal = true
+
+[[scratchpad]]
+name = "term"
+spawn_when_empty = "ghostty --gtk-single-instance=false"
+hide_when_empty = true
+capture_launches = false
+proportional_size = true
+modal = true
+
+[[scratchpad]]
+name = "files"
+spawn_when_empty = "luciole"
+hide_when_empty = true
+capture_launches = false
+proportional_size = true
+modal = true
+
+# ==============================================================================
+# Window Rules — Selective Glass, Per-App Widths & Clean Floating Dialogs
+# ==============================================================================
+[[window_rule]]
+match.app_id = "^(zen|zen-browser|app[.]zen_browser[.]zen)$"
+default_scrolling_extent = 0.85
+
+[[window_rule]]
+match.app_id = "^dev[.]zed[.]Zed$"
+default_scrolling_extent = 0.667
+
+[[window_rule]]
+match.app_id = "^(antigravity|Antigravity)$"
+default_scrolling_extent = 0.667
+
+[[window_rule]]
+match.app_id = "^com[.]mitchellh[.]ghostty$"
+default_scrolling_extent = 0.5
+blur = true
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]luciole$"
+blur = true
+
+[[window_rule]]
+match.app_id = "^rice-tui$"
+default_floating = true
+default_floating_size_px = { width = 1040, height = 660 }
+blur = true
+blur_optimized = false
+
+[[window_rule]]
+match.is_scratchpad = true
+blur = true
+blur_optimized = false
+
+# ==============================================================================
+# Layer Rules — Frosted Glass for Noctalia Surfaces (follows rice-fx blur state)
+# ==============================================================================
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
+blur = true
+blur_ignore_alpha = 0.4
+blur_popups = true
+
+[[layer_rule]]
+match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$"
+blur_optimized = false
+
+# Show title bars only in stacking layout, hide when maximized to edges
+[[window_rule]]
+match.layout = "stacking"
+title_bar = "on"
+
+[[window_rule]]
+match.is_maximized_to_edges = true
+title_bar = "off"
+
+# Noctalia, Umbriel & system dialogs
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]Noctalia$"
+default_floating = true
+default_floating_size_px = { width = 980, height = 700 }
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]UmbrielSharePicker$"
+default_floating = true
+default_floating_size_px = { width = 800, height = 600 }
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]UmbrielShortcuts$"
+default_floating = true
+default_floating_size_px = { width = 940, height = 640 }
+
+[[window_rule]]
+match.app_id = "^org[.]kde[.]polkit-kde-authentication-agent-1$"
+default_floating = true
+
+[[window_rule]]
+match.title = "^(Picture-in-Picture|Picture in picture)$"
+default_floating = true
+default_maximize = false
+default_position = { x = 20, y = 20, anchor = "bottom_right" }
+
+[[window_rule]]
+match.title = "^notificationtoasts_.+_desktop"
+default_position = { x = 0, y = 0, anchor = "bottom_right" }
+default_focused = false
+default_pinned = true
+
+# ==============================================================================
+# Keybinds (Complete Table — Defining [keybinds] Replaces All Built-ins)
+# ==============================================================================
+[keybinds]
+
+# Applications, Shell & Session
+"Mod+Return" = { action = "spawn ghostty", repeat = false }
+"Mod" = "spawn noctalia msg panel-toggle launcher"
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
+"Mod+Semicolon" = { action = "spawn noctalia msg panel-toggle launcher /emo", repeat = false }
+"Mod+N" = { action = "spawn noctalia msg panel-toggle control-center notifications", repeat = false }
+"Mod+Slash" = { action = "cheatsheet-toggle", repeat = false }
+"Mod+Alt+R" = { action = 'spawn sh -c "$HOME/.local/bin/rice gui"', repeat = false }
+"Mod+Alt+W" = { action = "spawn noctalia msg panel-toggle wallpaper", repeat = false }
+"Alt+Tab" = { action = "spawn noctalia msg window-switcher hold all", repeat = false }
+"Alt+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold all reverse", repeat = false }
+"Mod+Alt+L" = { action = 'spawn sh -c "$HOME/.local/bin/session-ctl lock"', repeat = false }
+"Mod+Escape" = "session-quit"
+"Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+
+# Screenshots (Noctalia Native)
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Shift+Print" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Mod+Print" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-annotate", repeat = false }
+
+# Media, Volume & Brightness (Routed via Noctalia for OSDs; Safe When Locked)
+"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioMicMute" = { action = "spawn noctalia msg mic-mute", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioNext" = { action = "spawn noctalia msg media next", allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn noctalia msg media previous", allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
+
+# Focus & Movement (Arrows + HJKL)
+"Mod+Left" = "window-focus-left"
+"Mod+Down" = "window-focus-down"
+"Mod+Up" = "window-focus-up"
+"Mod+Right" = "window-focus-right"
+"Mod+H" = "window-focus-left"
+"Mod+J" = "window-focus-down"
+"Mod+K" = "window-focus-up"
+"Mod+L" = "window-focus-right"
+"Mod+F1" = "window-focus-next"
+"Mod+Shift+Left" = "column-move-left"
+"Mod+Shift+Down" = "window-move-down"
+"Mod+Shift+Up" = "window-move-up"
+"Mod+Shift+Right" = "column-move-right"
+"Mod+Shift+H" = "column-move-left"
+"Mod+Shift+J" = "window-move-down"
+"Mod+Shift+K" = "window-move-up"
+"Mod+Shift+L" = "column-move-right"
+"Mod+C" = { action = "column-center", repeat = false }
+
+# Layout Mode Switching, Window State & Sizing
+"Mod+Y" = { action = "workspace-set-layout toggle scrolling dwindle master stacking", repeat = false }
+"Mod+Alt+T" = { action = "layout-toggle-split", repeat = false }
+"Mod+T" = { action = "window-toggle-floating", repeat = false }
+"Mod+Shift+T" = { action = "window-focus-switch-floating", repeat = false }
+"Mod+P" = { action = "window-toggle-pinned", repeat = false }
+"Mod+M" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Mod+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+Alt+F" = { action = "window-toggle-windowed-fullscreen", repeat = false }
+"Mod+R" = "window-cycle-primary-extent"
+"Mod+Shift+R" = "window-cycle-primary-extent-back"
+"Mod+Minus" = "window-modify-primary-extent -0.02"
+"Mod+Equal" = "window-modify-primary-extent +0.02"
+"Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.02"
+"Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.02"
+"Mod+Comma" = "window-consume-left"
+"Mod+Period" = "window-consume-right"
+"Mod+Ctrl+Comma" = "window-consume-from-left"
+"Mod+Ctrl+Period" = "window-consume-from-right"
+
+# Tabbed Columns
+"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+Alt+Right" = "column-focus-tab-next"
+"Mod+Alt+Left" = "column-focus-tab-previous"
+
+# Overviews, Scroll Navigation & Zoom
+"Mod+O" = { action = "overview-toggle", repeat = false }
+"Mod+Shift+O" = { action = "overview-toggle spread", repeat = false }
+"Mod+WheelUp" = "window-focus-left"
+"Mod+WheelDown" = "window-focus-right"
+"Mod+Ctrl+WheelUp" = "zoom-in"
+"Mod+Ctrl+WheelDown" = "zoom-out"
+
+# Workspaces (Dynamic Positional Slots 1..9)
+"Mod+1" = "workspace-switch --index 1"
+"Mod+2" = "workspace-switch --index 2"
+"Mod+3" = "workspace-switch --index 3"
+"Mod+4" = "workspace-switch --index 4"
+"Mod+5" = "workspace-switch --index 5"
+"Mod+6" = "workspace-switch --index 6"
+"Mod+7" = "workspace-switch --index 7"
+"Mod+8" = "workspace-switch --index 8"
+"Mod+9" = "workspace-switch --index 9"
+"Mod+Shift+1" = "window-move-to-workspace --index 1"
+"Mod+Shift+2" = "window-move-to-workspace --index 2"
+"Mod+Shift+3" = "window-move-to-workspace --index 3"
+"Mod+Shift+4" = "window-move-to-workspace --index 4"
+"Mod+Shift+5" = "window-move-to-workspace --index 5"
+"Mod+Shift+6" = "window-move-to-workspace --index 6"
+"Mod+Shift+7" = "window-move-to-workspace --index 7"
+"Mod+Shift+8" = "window-move-to-workspace --index 8"
+"Mod+Shift+9" = "window-move-to-workspace --index 9"
+"Mod+Page_Down" = "workspace-next"
+"Mod+Page_Up" = "workspace-previous"
+"Mod+Shift+Tab" = "workspace-focus-last"
+
+# Named Scratchpads (Every Bind Names Its Pad)
+"Mod+Space" = { action = "scratchpad-toggle quick", repeat = false }
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad quick", repeat = false }
+"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad quick", repeat = false }
+"Mod+Tab" = "scratchpad-focus-next quick"
+"Mod+Grave" = { action = "scratchpad-toggle term", repeat = false }
+"Mod+Shift+Grave" = { action = "window-move-to-scratchpad term", repeat = false }
+"Mod+E" = { action = "scratchpad-toggle files", repeat = false }
+"Mod+Shift+E" = { action = "window-move-to-scratchpad files", repeat = false }

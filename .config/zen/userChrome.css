@@ -1,11 +1,11 @@
 @import "zen-matugen.css";
 
 /* ==========================================================================
-   Zen Browser + Nebula: Dynamic Matugen Glass + Clean Essential States
+   Zen Browser: Crisp Flat Material You Surfaces + Clean Essential States
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   0. Dynamic Matugen Nebula Overrides + Crisp Inter UI Typography
+   0. Flat Material You Chrome + Crisp Inter UI Typography
       Colors come live from zen-matugen.css (synced with wallpaper).
    -------------------------------------------------------------------------- */
 :root,
@@ -13,15 +13,15 @@
   font-family: "Inter", sans-serif !important;
 }
 
-/* Subtle carved-glass top specular edge on Essentials & URL bar */
+/* Flat Essential tiles with subtle 1px outline_variant border */
 #zen-main-app-wrapper
   .zen-essentials-container
   .tabbrowser-tab[zen-essential="true"]:not([zen-glance-tab]):not([selected]):not([visuallyselected])
   > .tab-stack
   > .tab-background {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--matugen-on-surface) 9%, transparent),
-    0 2px 6px rgba(4, 4, 6, 0.24) !important;
+  background: var(--matugen-surface-container) !important;
+  border: 1px solid var(--matugen-outline-variant) !important;
+  box-shadow: none !important;
 }
 
 #zen-main-app-wrapper
@@ -29,12 +29,27 @@
   .tabbrowser-tab[zen-essential="true"]:not([zen-glance-tab]):not([selected]):not([visuallyselected]):hover
   > .tab-stack
   > .tab-background {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--matugen-primary) 22%, transparent),
-    0 4px 10px rgba(4, 4, 6, 0.34) !important;
+  background: var(--matugen-surface-high) !important;
+  border: 1px solid var(--matugen-outline) !important;
+  box-shadow: none !important;
 }
 
-/* Frosted glass active regular tab pill (replaces flat grey block) */
+#zen-main-app-wrapper
+  .zen-essentials-container
+  .tabbrowser-tab[zen-essential="true"]:not([zen-glance-tab])[selected]
+  > .tab-stack
+  > .tab-background,
+#zen-main-app-wrapper
+  .zen-essentials-container
+  .tabbrowser-tab[zen-essential="true"]:not([zen-glance-tab])[visuallyselected]
+  > .tab-stack
+  > .tab-background {
+  background: var(--matugen-surface-highest) !important;
+  border: 1px solid var(--matugen-primary) !important;
+  box-shadow: none !important;
+}
+
+/* Flat active regular tab with crisp primary accent border */
 #zen-main-app-wrapper
   #tabbrowser-tabs
   .tabbrowser-tab:not(.zen-essentials-container .tabbrowser-tab)[selected]
@@ -45,22 +60,23 @@
   .tabbrowser-tab:not(.zen-essentials-container .tabbrowser-tab)[visuallyselected]
   > .tab-stack
   > .tab-background {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--matugen-primary) 17%, transparent),
-    color-mix(in srgb, var(--matugen-primary) 9%, transparent)
-  ) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--matugen-on-surface) 18%, transparent),
-    0 4px 12px rgba(4, 4, 6, 0.32) !important;
+  background: var(--matugen-surface-high) !important;
+  border: 1px solid var(--matugen-primary) !important;
+  box-shadow: none !important;
 }
 
-/* Subtle specular sheen on the sidebar URL bar */
+/* Flat sidebar URL bar with subtle 1px border & primary focus accent */
 #zen-main-app-wrapper #urlbar:not([open]) > #urlbar-background {
-  background: color-mix(in srgb, var(--matugen-primary) 7%, transparent) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--matugen-on-surface) 10%, transparent),
-    0 2px 6px rgba(4, 4, 6, 0.22) !important;
+  background: var(--matugen-surface-container) !important;
+  border: 1px solid var(--matugen-outline-variant) !important;
+  box-shadow: none !important;
+}
+
+#zen-main-app-wrapper #urlbar[focused="true"] > #urlbar-background,
+#zen-main-app-wrapper #urlbar:not([open]):hover > #urlbar-background {
+  background: var(--matugen-surface-high) !important;
+  border: 1px solid var(--matugen-primary) !important;
+  box-shadow: none !important;
 }
 
 /* Anchor pseudo-element indicators cleanly to each Essential tile */
@@ -72,8 +88,8 @@
 }
 
 /* --------------------------------------------------------------------------
-   1. Loaded (in-RAM) Essential indicator — macOS Dock style subtle bottom pill
-      Zero harsh outline borders; sleeping tabs stay quiet with no pill.
+   1. Loaded (in-RAM) Essential indicator — subtle bottom pill
+      Sleeping tabs stay quiet with no pill.
    -------------------------------------------------------------------------- */
 #zen-main-app-wrapper
   .zen-essentials-container
@@ -87,7 +103,7 @@
   width: 10px !important;
   height: 2.5px !important;
   border-radius: 999px !important;
-  background: color-mix(in srgb, var(--matugen-primary) 50%, transparent) !important;
+  background: color-mix(in srgb, var(--matugen-primary) 65%, transparent) !important;
   pointer-events: none !important;
   z-index: 3 !important;
   transition:
@@ -100,10 +116,10 @@
   .tabbrowser-tab[zen-essential="true"]:not([zen-glance-tab]):not([pending]):not([discarded]):not([selected]):not([visuallyselected]):hover
   > .tab-stack::after {
   width: 14px !important;
-  background: color-mix(in srgb, var(--matugen-primary) 82%, transparent) !important;
+  background: var(--matugen-primary) !important;
 }
 
-/* Unloaded (sleeping) Essentials — quiet, dimmed icon, no border or glow */
+/* Unloaded (sleeping) Essentials — quiet, dimmed icon */
 #zen-main-app-wrapper
   .zen-essentials-container
   .tabbrowser-tab[zen-essential="true"]:not([zen-glance-tab])[pending]:not([selected]):not([visuallyselected])
@@ -122,7 +138,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   2. Glance on an Essential — Clean Single-Icon Swap + Subtle Top-Right Dot
+   2. Glance on an Essential — Clean Single-Icon Swap + Flat Top-Right Dot
       No doubled icons, no box-inside-a-box, zero grid overflow.
    -------------------------------------------------------------------------- */
 
@@ -151,7 +167,7 @@
   transform: scale(0.75) !important;
 }
 
-/* Subtle 5px glowing corner dot signaling Glance is active on this Essential */
+/* Crisp flat 5px corner dot signaling Glance is active on this Essential */
 #zen-main-app-wrapper
   .zen-essentials-container
   .tabbrowser-tab[zen-essential="true"]:has(.tabbrowser-tab)
@@ -163,8 +179,8 @@
   width: 5px !important;
   height: 5px !important;
   border-radius: 999px !important;
-  background: color-mix(in srgb, var(--matugen-primary) 90%, transparent) !important;
-  box-shadow: 0 0 6px color-mix(in srgb, var(--matugen-primary) 60%, transparent) !important;
+  background: var(--matugen-primary) !important;
+  box-shadow: none !important;
   pointer-events: none !important;
   z-index: 4 !important;
 }

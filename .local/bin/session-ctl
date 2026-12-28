@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Compositor-aware session controller for KDE Plasma 6 and Umbriel + Noctalia.
+set -euo pipefail
+
+is_umbriel() {
+  [[ -n "${UMBRIEL_SOCKET:-}" || "${XDG_CURRENT_DESKTOP:-}" == *Umbriel* ]]
+}
+
+case "${1:-}" in
+  lock)
+    if is_umbriel; then
+      exec noctalia msg session lock
+    else
+      exec loginctl lock-session
+    fi
+    ;;
+  logout)
+    if is_umbriel; then
+      exec umbriel msg session-quit skip-confirmation
+    else
+      exec qdbus6 org.kde.Shutdown /Shutdown logout
+    fi
+    ;;
+  suspend|lock_and_suspend)
+    if is_umbriel; then
+      exec noctalia msg session lock-and-suspend
+    else
+      exec systemctl suspend
+    fi
+    ;;
+  reboot)
+    if is_umbriel; then
+      exec systemctl reboot
+    else
+      exec qdbus6 org.kde.Shutdown /Shutdown logoutAndReboot
+    fi
+    ;;
+  shutdown)
+    if is_umbriel; then
+      exec systemctl poweroff
+    else
+      exec qdbus6 org.kde.Shutdown /Shutdown logoutAndShutdown
+    fi
+    ;;
+  *)
+    echo "Usage: $(basename "$0") {lock|logout|suspend|reboot|shutdown}" >&2
+    exit 2
+    ;;
+esac

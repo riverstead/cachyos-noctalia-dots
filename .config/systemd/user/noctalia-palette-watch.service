@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync all custom app templates to Noctalia exact live palette
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/noctalia-template-sync

@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch Noctalia live palette and sync all desktop app templates
+
+[Path]
+PathChanged=%h/.config/luciole/colors.toml
+
+[Install]
+WantedBy=default.target

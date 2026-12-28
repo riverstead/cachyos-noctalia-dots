@@ -4,9 +4,8 @@
 [config]
 caching = false
 
-[templates.kde_colors]
-input_path = "~/.config/matugen/templates/kde-colors.colors"
-output_path = "~/.local/share/color-schemes/MatugenDynamic.colors"
+# Note: KDE/Qt (kcolorscheme), GTK 3/4, Umbriel, and Luciole are managed
+# directly by Noctalia's built-in templates so there is a single source of truth.
 
 [templates.ghostty]
 input_path = "~/.config/matugen/templates/ghostty-colors"
@@ -50,6 +49,14 @@ output_path = "~/.config/zed/themes/matugen-dynamic.json"
 # [templates.zen_browser]
 # input_path = "~/.config/matugen/templates/zen-matugen.css"
 # output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/zen-matugen.css"
+#
+# [templates.zen_content]
+# input_path = "~/.config/matugen/templates/zen-userContent.css"
+# output_path = "~/.config/zen/YOUR_ZEN_PROFILE/chrome/userContent.css"
+
+[templates.rice_switcher_icon]
+input_path = "~/.config/matugen/templates/rice-switcher.svg"
+output_path = "~/.local/share/icons/hicolor/scalable/apps/rice-switcher.svg"
 
 [templates.git_delta]
 input_path = "~/.config/matugen/templates/delta.gitconfig"
@@ -58,3 +65,15 @@ output_path = "~/.config/git/delta-matugen.gitconfig"
 [templates.lazygit]
 input_path = "~/.config/matugen/templates/lazygit.yml"
 output_path = "~/.config/lazygit/config.yml"
+
+[templates.television]
+input_path = "~/.config/matugen/templates/television.toml"
+output_path = "~/.config/television/themes/matugen.toml"
+
+[templates.mpv_modernx]
+input_path = "~/.config/matugen/templates/mpv-modernx.conf"
+output_path = "~/.config/mpv/script-opts/modernx.conf"
+
+[templates.mpv_colors]
+input_path = "~/.config/matugen/templates/mpv-colors.conf"
+output_path = "~/.config/mpv/colors-matugen.conf"

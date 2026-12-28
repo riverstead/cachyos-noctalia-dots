@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ==============================================================================
+# setup-boot-greeter — Obsidian Limine + Noctalia Greeter + Plymouth
+# Run with: sudo ~/.local/bin/setup-boot-greeter
+# Options : --limine-only | --greeter-only | --sync-limine | --plymouth-bgrt | --revert
+# ==============================================================================
+
+USER_NAME="${SUDO_USER:-$USER}"
+USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
+USER_HOME="${USER_HOME:-/home/$USER_NAME}"
+DEFAULT_WALL="$USER_HOME/Pictures/Wallpapers/Dynamic/"
+LIMINE_CONF="/boot/limine.conf"
+LIMINE_BAK="/boot/limine.conf.bak-pre-rice-v2"
+GREETD_CONF="/etc/greetd/config.toml"
+PLYMOUTH_CONF="/etc/plymouth/plymouthd.conf"
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Please run with sudo: sudo $0 $*" >&2
+  exit 1
+fi
+
+revert_all() {
+  echo "==> Reverting boot & greeter changes..."
+  if [[ -f "$LIMINE_BAK" ]]; then
+    cp -f "$LIMINE_BAK" "$LIMINE_CONF"
+    echo "Restored $LIMINE_CONF"
+  fi
+  rm -f /boot/limine-sumi.png /boot/limine-wall.jpg
+  if [[ -f "${PLYMOUTH_CONF}.bak-pre-rice-v2" ]]; then
+    cp -f "${PLYMOUTH_CONF}.bak-pre-rice-v2" "$PLYMOUTH_CONF"
+    command -v mkinitcpio >/dev/null 2>&1 && mkinitcpio -P || true
+    echo "Restored $PLYMOUTH_CONF"
+  fi
+  systemctl disable greetd.service 2>/dev/null || true
+  systemctl enable plasmalogin.service 2>/dev/null || true
+  rm -f /etc/polkit-1/rules.d/50-noctalia-greeter-sync.rules
+  echo "Reverted to plasmalogin.service (takes effect on next reboot)."
+  exit 0
+}
+
+resolve_active_wallpaper() {
+  local settings="$USER_HOME/.local/state/noctalia/settings.toml"
+  local w=""
+  if [[ -f "$settings" ]]; then
+    w="$(grep -m1 '^path = ' "$settings" | sed -E 's/^path = "(.*)"$/\1/' || true)"
+  fi
+  if [[ -n "$w" && -f "$w" ]]; then
+    echo "$w"
+  else
+    echo "$DEFAULT_WALL"
+  fi
+}
+
+sync_limine() {
+  local wall_src
+  wall_src="$(resolve_active_wallpaper)"
+  echo "==> Theming Limine ($LIMINE_CONF) with $(basename "$wall_src")..."
+  if [[ ! -f "$LIMINE_CONF" ]]; then
+    echo "    Skipping Limine ($LIMINE_CONF not found)."
+    return 0
+  fi
+
+  [[ -f "$LIMINE_BAK" ]] || cp -a "$LIMINE_CONF" "$LIMINE_BAK"
+  rm -f /boot/limine-sumi.png
+
+  # Baseline 1920x1080 JPEG decodes ~10x faster & reliably in UEFI Limine
+  if [[ -f "$wall_src" ]]; then
+    if command -v ffmpeg >/dev/null 2>&1; then
+      ffmpeg -y -v error -i "$wall_src" \
+        -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080" \
+        -pix_fmt yuvj420p -q:v 3 /boot/limine-wall.jpg
+    else
+      cp -f "$wall_src" /boot/limine-wall.jpg
+    fi
+  fi
+
+  # Pull live obsidian surface + accent colors from Matugen palette if available
+  local surf="0d0d0f" fg="e2e2e2" pri="7cb3f5" sec="c19bf5" ter="6fd1cc"
+  local pal_json="$USER_HOME/.cache/rice/palette.json"
+  if [[ -f "$pal_json" ]] && command -v jq >/dev/null 2>&1; then
+    local s f p q t
+    s="$(jq -r '.surface // empty' "$pal_json" | tr -d '#')"
+    f="$(jq -r '.on_surface // empty' "$pal_json" | tr -d '#')"
+    p="$(jq -r '.primary // empty' "$pal_json" | tr -d '#')"
+    q="$(jq -r '.secondary // empty' "$pal_json" | tr -d '#')"
+    t="$(jq -r '.tertiary // empty' "$pal_json" | tr -d '#')"
+    [[ "$s" =~ ^[0-9a-fA-F]{6}$ ]] && surf="$s"
+    [[ "$f" =~ ^[0-9a-fA-F]{6}$ ]] && fg="$f"
+    [[ "$p" =~ ^[0-9a-fA-F]{6}$ ]] && pri="$p"
+    [[ "$q" =~ ^[0-9a-fA-F]{6}$ ]] && sec="$q"
+    [[ "$t" =~ ^[0-9a-fA-F]{6}$ ]] && ter="$t"
+  fi
+
+  python3 - "$LIMINE_CONF" "$surf" "$fg" "$pri" "$sec" "$ter" <<'PY'
+import sys
+p, surf, fg, pri, sec, ter = sys.argv[1:7]
+with open(p) as f:
+    lines = f.readlines()
+
+theme_keys = (
+    "wallpaper:", "wallpaper_style:", "backdrop:",
+    "interface_branding:", "interface_branding_colour:", "interface_branding_color:",
+    "interface_help_hidden:", "term_background:", "term_background_bright:",
+    "term_foreground:", "term_foreground_bright:", "term_palette:",
+    "term_palette_bright:", "term_margin:", "term_margin_gradient:",
+    "# --- Rice", "# CachyOS Limine theme", "# Author:"
+)
+first_entry = next((i for i, l in enumerate(lines) if l.lstrip().startswith("/")), len(lines))
+header = [l for l in lines[:first_entry] if not any(l.lstrip().startswith(k) for k in theme_keys)]
+body = lines[first_entry:]
+
+# Limine TTRRGGBB alpha: 00 = opaque, FF = transparent (30 ~= 81% opaque obsidian)
+theme_block = f"""# --- Rice Obsidian Theme (synced to live Noctalia wallpaper & palette) ---
+wallpaper: boot():/limine-wall.jpg
+wallpaper_style: stretched
+backdrop: {surf}
+interface_branding: 
+interface_help_hidden: yes
+term_margin: 48
+term_margin_gradient: 16
+term_background: 30{surf}
+term_background_bright: 00{pri}
+term_foreground: {fg}
+term_foreground_bright: {surf}
+term_palette: {surf};e06c65;86d496;ebc97a;{pri};{sec};{ter};{fg}
+term_palette_bright: 474747;ffb4ab;a6e3a1;f9e2af;{pri};{sec};{ter};ffffff
+
+"""
+with open(p, "w") as f:
+    f.writelines(header)
+    if header and not header[-1].endswith("\n"):
+        f.write("\n")
+    f.write(theme_block)
+    f.writelines(body)
+PY
+  echo "    Limine synced -> /boot/limine-wall.jpg + live palette (#$surf / #$pri)."
+}
+
+PLYMOUTH_MODE=""
+DO_GREETER=1
+DO_LIMINE=1
+for arg in "$@"; do
+  case "$arg" in
+    --revert) revert_all ;;
+    --plymouth-bgrt) PLYMOUTH_MODE="bgrt" ;;
+    --limine-only|--sync-limine) DO_GREETER=0 ;;
+    --greeter-only) DO_LIMINE=0 ;;
+  esac
+done
+
+if [[ "$DO_GREETER" -eq 1 ]]; then
+  echo "==> 1/3 Installing greetd + noctalia-greeter (from cachyos-extra-v3)..."
+  pacman -S --needed --noconfirm greetd noctalia-greeter
+
+  mkdir -p /etc/greetd
+  [[ -f "$GREETD_CONF" && ! -f "${GREETD_CONF}.bak-pre-rice-v2" ]] && cp -a "$GREETD_CONF" "${GREETD_CONF}.bak-pre-rice-v2"
+
+  cat > "$GREETD_CONF" <<'TOML'
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session"
+user = "greeter"
+TOML
+
+  systemctl disable plasmalogin.service 2>/dev/null || true
+  systemctl enable greetd.service
+  if [[ -x /usr/share/noctalia-greeter/setup_greeter_system.sh ]]; then
+    /usr/share/noctalia-greeter/setup_greeter_system.sh
+  fi
+  echo "    Enabled greetd.service with noctalia-greeter (takes effect on next reboot; KDE Plasma stays selectable!)."
+fi
+
+if [[ "$DO_LIMINE" -eq 1 ]]; then
+  sync_limine
+fi
+
+if [[ "$PLYMOUTH_MODE" == "bgrt" && -f "$PLYMOUTH_CONF" ]]; then
+  echo "==> Switching Plymouth to seamless vendor BGRT spinner..."
+  [[ -f "${PLYMOUTH_CONF}.bak-pre-rice-v2" ]] || cp -a "$PLYMOUTH_CONF" "${PLYMOUTH_CONF}.bak-pre-rice-v2"
+  sed -i 's/^Theme=.*/Theme=bgrt/' "$PLYMOUTH_CONF"
+  mkinitcpio -P
+fi
+
+echo "Done!"

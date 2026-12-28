@@ -18,10 +18,10 @@ mono_option = average
 [color]
 gradient = 1
 gradient_count = 4
-gradient_color_1 = '#413131'
-gradient_color_2 = '#ffb3b5'
-gradient_color_3 = '#ffb3b5'
-gradient_color_4 = '#90d2d5'
+gradient_color_1 = '#2b2b4f'
+gradient_color_2 = '#995cd6'
+gradient_color_3 = '#6767e4'
+gradient_color_4 = '#cc66cc'
 
 [smoothing]
 monstercat = 1

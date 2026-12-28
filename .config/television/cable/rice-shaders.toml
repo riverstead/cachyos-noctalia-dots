@@ -1,0 +1,40 @@
+[metadata]
+name = "rice-shaders"
+description = "Browse Ghostty GLSL cursor shaders in ~/.config/ghostty/shaders with syntax preview"
+requirements = ["fd", "bat"]
+
+[source]
+command = """
+fd -e glsl . "$HOME/.config/ghostty/shaders" --format '{/}' | sort | while IFS= read -r f; do
+  case "$f" in
+    cyber_iaido.glsl)            alias="cleave" ;;
+    kintsugi_forge.glsl)         alias="kintsugi" ;;
+    volcanic_arc.glsl)           alias="arc" ;;
+    cursor_warp.glsl)            alias="warp" ;;
+    cursor_tail.glsl)            alias="tail" ;;
+    cursor_sweep.glsl)           alias="sweep" ;;
+    cursor_glow.glsl)            alias="glow" ;;
+    cursor_backspace_slash.glsl) alias="slash" ;;
+    sonic_boom_cursor.glsl)      alias="boom" ;;
+    rectangle_boom_cursor.glsl)  alias="rect-boom" ;;
+    *)                           alias="${f%.glsl}" ;;
+  esac
+  printf '%s\\t%s\\n' "$alias" "$f"
+done
+"""
+shell = "bash"
+output = "{split:\t:0}"
+
+[preview]
+command = "bat -n --color=always -l glsl \"$HOME/.config/ghostty/shaders/{split:\t:1}\""
+shell = "bash"
+env = { BAT_THEME = "ansi" }
+
+[ui]
+preview_panel = { header = "rice shader {split:\t:0}  ({split:\t:1})" }
+
+[actions.apply]
+description = "Apply shader via rice shader"
+command = "rice shader '{split:\t:0}'"
+shell = "bash"
+mode = "execute"

@@ -1,0 +1,31 @@
+[metadata]
+name = "procs"
+description = "Browse running processes sorted by CPU with ps preview and kill actions"
+requirements = ["ps"]
+
+[source]
+command = [
+  { name = "By CPU", run = "ps -eo pid=,user=,%cpu=,%mem=,comm= --sort=-%cpu | awk '{printf \"%s\\t%s\\t%s%%\\t%s%%\\t%s\\n\", $1, $2, $3, $4, $5}'" },
+  { name = "By MEM", run = "ps -eo pid=,user=,%cpu=,%mem=,comm= --sort=-%mem | awk '{printf \"%s\\t%s\\t%s%%\\t%s%%\\t%s\\n\", $1, $2, $3, $4, $5}'" },
+]
+shell = "bash"
+output = "{split:\t:0}"
+
+[preview]
+command = "ps -ww -p '{split:\t:0}' -o pid,ppid,user,%cpu,%mem,rss,etime,stat,comm && printf '\\n--- command line ---\\n' && ps -ww -p '{split:\t:0}' -o args="
+shell = "bash"
+
+[ui]
+preview_panel = { header = "PID {split:\t:0} ({split:\t:4})" }
+
+[actions.kill]
+description = "Send SIGTERM to process"
+command = "kill -TERM '{split:\t:0}'"
+shell = "bash"
+mode = "execute"
+
+[actions.kill9]
+description = "Send SIGKILL (-9) to process"
+command = "kill -KILL '{split:\t:0}'"
+shell = "bash"
+mode = "execute"

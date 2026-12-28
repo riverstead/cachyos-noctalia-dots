@@ -1,5 +1,5 @@
 [Unit]
-Description=Sync Matugen dynamic colors from KDE Plasma wallpaper
+Description=Sync dynamic theme and app palettes from active Noctalia wallpaper
 
 [Service]
 Type=oneshot

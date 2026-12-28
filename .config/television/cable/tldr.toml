@@ -1,0 +1,13 @@
+[metadata]
+name = "tldr"
+description = "Search tealdeer (tldr) command cheatsheets with colorized preview"
+requirements = ["tldr"]
+
+[source]
+command = "tldr --list"
+
+[preview]
+command = "tldr --color always '{}'"
+
+[ui]
+preview_panel = { header = "tldr {}" }

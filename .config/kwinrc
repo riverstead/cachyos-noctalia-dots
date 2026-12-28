@@ -1,5 +1,16 @@
+[Desktops]
+Id_1=a5847227-217d-442e-abe4-cabe8c289338
+Id_2=5e9e43e3-1b11-4597-a561-315c67caba05
+Id_3=850c9c7f-232a-4165-b31a-26daa305f8a6
+Id_4=5b68c197-f249-4e5e-a2b9-60fcdfea3ada
+Name_2=Workspace 2
+Name_3=Workspace 3
+Name_4=Workspace 4
+Number=4
+Rows=1
+
 [Effect-blur]
-BlurStrength=11
+BlurStrength=5
 NoiseStrength=2
 
 [Effect-diminactive]
@@ -55,21 +66,60 @@ UseSquircleShape=true
 
 [Script-karousel]
 floatingKeepAbove=false
-gapsInnerHorizontal=16
-gapsInnerVertical=12
-gapsOuterBottom=10
+gapsInnerHorizontal=10
+gapsInnerVertical=10
+gapsOuterBottom=8
 gapsOuterLeft=10
 gapsOuterRight=10
-gapsOuterTop=6
+gapsOuterTop=8
+gestureScroll=false
+gestureScrollInvert=true
+gestureScrollStep=1536
 noLayering=true
 offScreenOpacity=100
-presetWidths=50%, 75%, 100%
+presetWidths=33%, 50%, 67%, 100%
 reMaximize=true
+resizeNeighborColumn=true
 scrollingGrouped=true
 scrollingLazy=false
 tiledKeepBelow=false
 untileOnDrag=true
 windowRules=[{"class":"(org\\\\.kde\\\\.)?plasmashell","tile":false},{"class":"(org\\\\.kde\\\\.)?polkit-kde-authentication-agent-1","tile":false},{"class":"(org\\\\.kde\\\\.)?kded6","tile":false},{"class":"(org\\\\.kde\\\\.)?kcalc","tile":false},{"class":"(org\\\\.kde\\\\.)?krunner","tile":false},{"class":"(org\\\\.kde\\\\.)?kdialog","tile":false},{"class":"(org\\\\.kde\\\\.)?spectacle","tile":false},{"class":"noctalia","tile":false},{"class":"rice-tui","tile":false},{"class":"pavucontrol|org\\\\.pulseaudio\\\\.pavucontrol|com\\\\.github\\\\.wwmm\\\\.easyeffects","tile":false},{"class":"wl-copy|wl-paste","caption":"wl-clipboard","tile":false},{"caption":"Picture-in-Picture","tile":false}]
+
+[Tiling][5b68c197-f249-4e5e-a2b9-60fcdfea3ada][]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][5b68c197-f249-4e5e-a2b9-60fcdfea3ada][005f0e22-5d89-43ed-9ff8-a6a384e48d94]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][5e9e43e3-1b11-4597-a561-315c67caba05][]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][5e9e43e3-1b11-4597-a561-315c67caba05][005f0e22-5d89-43ed-9ff8-a6a384e48d94]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][850c9c7f-232a-4165-b31a-26daa305f8a6][]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][850c9c7f-232a-4165-b31a-26daa305f8a6][005f0e22-5d89-43ed-9ff8-a6a384e48d94]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][a5847227-217d-442e-abe4-cabe8c289338][]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
+
+[Tiling][a5847227-217d-442e-abe4-cabe8c289338][005f0e22-5d89-43ed-9ff8-a6a384e48d94]
+padding=10
+tiles={"layoutDirection":"horizontal","tiles":[{"width":0.5005729969656819},{"width":0.4994270030343181}]}
+
+[Xwayland]
+Scale=1.25
 
 [org.kde.kdecoration2]
 BorderSize=None

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================================
-# `rice` — Dynamic Material You Desktop & Terminal Controller for KDE Plasma 6
+# `rice` — Dynamic Material You Desktop & Sensory Controller (Umbriel + KDE)
 # ============================================================================
 
 STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rice"
@@ -155,29 +155,35 @@ PY
 
 sync_noctalia_scheme() {
   local effective_scheme="$1"
+  local target_mode="${2:-$MODE}"
+  local custom_ink="${3:-}"
   command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service || return 0
-  local cur
+  local cur_mode cur
+  cur_mode="$(noctalia msg theme-mode-get 2>/dev/null || true)"
+  if [[ -n "$target_mode" && "$cur_mode" != "$target_mode" ]]; then
+    noctalia msg theme-mode-set "$target_mode" >/dev/null 2>&1 || true
+  fi
+
   cur="$(noctalia msg color-scheme-get 2>/dev/null || true)"
 
-  # Use our bespoke sumi-ink palette on B&W wallpapers instead of harsh raw m3-monochrome
-  if [[ "${effective_scheme#scheme-}" == "monochrome" && -f "$HOME/.config/noctalia/palettes/Vagabond-Ink.json" ]]; then
-    if [[ "$cur" != "custom Vagabond-Ink" ]]; then
-      noctalia msg color-scheme-set custom Vagabond-Ink >/dev/null 2>&1 || true
+  # On B&W wallpapers, pair deep obsidian with a living curated accent palette
+  if [[ -n "$custom_ink" ]]; then
+    if [[ "$cur" != "custom $custom_ink" ]]; then
+      noctalia msg color-scheme-set custom "$custom_ink" >/dev/null 2>&1 || true
     fi
     return 0
   fi
 
-  # Noctalia's color-scheme-set accepts: m3-content, m3-tonal-spot, m3-monochrome, m3-rainbow, m3-fruit-salad
-  local m3="m3-content"
+  # On color wallpapers: use Noctalia's true-to-wallpaper schemes (avoids M3 Google-blue fallback on dark art)
+  local noc_scheme="faithful"
   case "${effective_scheme#scheme-}" in
-    monochrome)  m3="m3-monochrome" ;;
-    tonal-spot)  m3="m3-tonal-spot" ;;
-    rainbow)     m3="m3-rainbow" ;;
-    fruit-salad) m3="m3-fruit-salad" ;;
-    *)           m3="m3-content" ;;
+    vibrant|vivid|fidelity) noc_scheme="vibrant" ;;
+    soft|muted|steel|glacier) noc_scheme="soft" ;;
+    m3-tonal-spot|m3-content|m3-rainbow|m3-fruit-salad) noc_scheme="${effective_scheme#scheme-}" ;;
+    *) noc_scheme="faithful" ;;
   esac
-  if [[ "$cur" != "wallpaper $m3" ]]; then
-    noctalia msg color-scheme-set wallpaper "$m3" >/dev/null 2>&1 || true
+  if [[ "$cur" != "wallpaper $noc_scheme" ]]; then
+    noctalia msg color-scheme-set wallpaper "$noc_scheme" >/dev/null 2>&1 || true
   fi
 }
 
@@ -207,40 +213,87 @@ apply_matugen() {
 
   # Prevent concurrent runs when watcher triggers simultaneously
   exec 9>"$LOCK_FILE"
-  flock -n 9 || return 0
+  flock -w 10 9 || {
+    echo "Error: timed out waiting for rice lock" >&2
+    exec 9>&-
+    return 1
+  }
 
-  # Auto-select true monochrome scheme on pure B&W wallpapers so Material 3
-  # doesn't fall back to fake Google blue; otherwise use faithful wallpaper colors
-  local effective_scheme="$scheme"
-  if is_monochrome_wallpaper "$img"; then
-    effective_scheme="scheme-monochrome"
-  elif [[ "$effective_scheme" == "scheme-monochrome" ]]; then
-    effective_scheme="scheme-fidelity"
-  fi
+  # Curated dynamic palette mapping:
+  # - Color wallpapers: true-to-wallpaper Noctalia extraction (faithful / vibrant / soft)
+  # - B&W wallpapers: living obsidian + editorial accent (never dead flat grey!)
+  local matugen_scheme="scheme-fidelity"
+  local noctalia_scheme="faithful"
+  local bw_palette="Ink-Crimson"
+  local bw_seed="#d95b54"
+  case "${scheme#scheme-}" in
+    vivid|vibrant|fidelity)
+      matugen_scheme="scheme-fidelity"
+      noctalia_scheme="vibrant"
+      bw_palette="Ink-Crimson"
+      bw_seed="#d95b54"
+      ;;
+    kintsugi|gold|content)
+      matugen_scheme="scheme-content"
+      noctalia_scheme="faithful"
+      bw_palette="Ink-Kintsugi"
+      bw_seed="#cfa658"
+      ;;
+    soft|muted|steel|glacier)
+      matugen_scheme="scheme-tonal-spot"
+      noctalia_scheme="soft"
+      bw_palette="Ink-Glacier"
+      bw_seed="#6fa8d6"
+      ;;
+    *)
+      matugen_scheme="scheme-fidelity"
+      noctalia_scheme="faithful"
+      bw_palette="Ink-Crimson"
+      bw_seed="#d95b54"
+      ;;
+  esac
 
-  # 1. Generate all dynamic palettes (Plasma, Kitty, Ghostty, Starship, Fish, Fastfetch, Btop, Cava)
-  matugen image --source-color-index 0 -m "$mode" -t "$effective_scheme" "$img" >/dev/null 2>&1
-  sync_noctalia_scheme "$effective_scheme"
-
-  # 2. Apply KDE Plasma color scheme (Plasma 6 caches by name, so bounce briefly if already active)
-  local current_scheme
-  current_scheme="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
-  if [[ "$current_scheme" == "MatugenDynamic" ]]; then
-    plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
-    sleep 0.15
-  fi
-  plasma-apply-colorscheme MatugenDynamic >/dev/null 2>&1 || true
-
-  # 3. Match GTK dark/light preference
-  if [[ "$mode" == "light" ]]; then
-    kwriteconfig6 --file "$HOME/.config/gtk-3.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme false 2>/dev/null || true
-    kwriteconfig6 --file "$HOME/.config/gtk-4.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme false 2>/dev/null || true
+  # 1. Single Source of Truth: let Noctalia generate the active palette first
+  #    and render all custom templates directly from Noctalia's exact hexes.
+  #    Only fall back to standalone matugen when Noctalia is not running (e.g. KDE Plasma).
+  if command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service; then
+    if is_monochrome_wallpaper "$img"; then
+      sync_noctalia_scheme "$noctalia_scheme" "$mode" "$bw_palette"
+    else
+      sync_noctalia_scheme "$noctalia_scheme" "$mode" ""
+    fi
+    noctalia msg templates-apply >/dev/null 2>&1 || true
+    sleep 0.12
+    if [[ -x "$HOME/.local/bin/noctalia-template-sync" ]]; then
+      "$HOME/.local/bin/noctalia-template-sync" >/dev/null 2>&1 || true
+    fi
   else
-    kwriteconfig6 --file "$HOME/.config/gtk-3.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme true 2>/dev/null || true
-    kwriteconfig6 --file "$HOME/.config/gtk-4.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme true 2>/dev/null || true
+    if is_monochrome_wallpaper "$img"; then
+      matugen color hex "$bw_seed" -m "$mode" -t scheme-tonal-spot >/dev/null 2>&1
+    else
+      matugen image --source-color-index 0 -m "$mode" -t "$matugen_scheme" "$img" >/dev/null 2>&1
+    fi
+
+    if [[ -f "$HOME/.local/share/color-schemes/noctalia.colors" ]]; then
+      local current_scheme
+      current_scheme="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
+      if [[ "$current_scheme" == "noctalia" ]]; then
+        plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
+        sleep 0.15
+      fi
+      plasma-apply-colorscheme noctalia >/dev/null 2>&1 || true
+    fi
+
+    if [[ "$mode" == "light" ]]; then
+      kwriteconfig6 --file "$HOME/.config/gtk-3.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme false 2>/dev/null || true
+      kwriteconfig6 --file "$HOME/.config/gtk-4.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme false 2>/dev/null || true
+    else
+      kwriteconfig6 --file "$HOME/.config/gtk-3.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme true 2>/dev/null || true
+      kwriteconfig6 --file "$HOME/.config/gtk-4.0/settings.ini" --group Settings --key gtk-application-prefer-dark-theme true 2>/dev/null || true
+    fi
   fi
 
-  # 4. Sync KDE Lockscreen wallpaper + Fastfetch logo
+  # 4. Sync KDE Lockscreen + Fastfetch logo (run `noctalia msg greeter-sync` manually if using noctalia-greeter)
   sync_lockscreen "$img"
   if [[ "$LOGO_MODE" == "custom" && -f "$CUSTOM_LOGO" ]]; then
     update_fetch_logo "$CUSTOM_LOGO"
@@ -261,6 +314,8 @@ apply_matugen() {
 
   # Save fingerprint so watcher doesn't double-fire
   printf '%s' "$img" > "$STATE_DIR/last_synced_wall"
+  flock -u 9 2>/dev/null || true
+  exec 9>&-
 }
 
 set_wallpaper() {
@@ -279,9 +334,9 @@ set_wallpaper() {
     fi
   fi
   img="$(realpath "$img")"
-  printf '%s' "$img" > "$STATE_DIR/last_synced_wall"
   apply_kde_wallpaper "$img"
   apply_matugen "$img" "$MODE" "$SCHEME"
+  printf '%s' "$img" > "$STATE_DIR/last_synced_wall"
   local base
   base="$(basename "$img")"
   echo "Applied wallpaper & dynamic theme: $base ($MODE / ${SCHEME#scheme-})"
@@ -362,21 +417,25 @@ set_mode() {
 set_scheme() {
   local s="${1:-}"
   if [[ -z "$s" ]]; then
-    echo "Available Material You schemes:"
-    echo "  tonal-spot   (balanced Material You default)"
-    echo "  vibrant      (punchy vivid accents)"
-    echo "  expressive   (playful contrasting hues)"
-    echo "  fidelity     (stays super true to wallpaper color)"
-    echo "  content      (rich harmonious tones)"
-    echo "  neutral      (calm muted elegance)"
-    echo "  monochrome   (minimalist grayscale brutalist)"
-    echo "  rainbow      (colorful accents)"
-    echo "  fruit-salad  (bold energetic contrast)"
+    echo "Curated dynamic color schemes (with living accents on B&W wallpapers):"
+    echo "  faithful     True-to-wallpaper hero colors (no M3 blue fallback) · Ink-Crimson on B&W"
+    echo "  vivid        Bold saturated hero colors on color walls · Ink-Crimson on B&W"
+    echo "  soft         Atmospheric secondary/cool tones on color walls · Ink-Glacier on B&W"
+    echo "  kintsugi     True-to-wallpaper colors on color walls · Molten Gold Ink on B&W"
     return 0
   fi
-  [[ "$s" != scheme-* ]] && s="scheme-$s"
+  case "${s#scheme-}" in
+    faithful|tonal-spot|balanced|editorial) s="faithful" ;;
+    vivid|vibrant|fidelity)                 s="vivid" ;;
+    soft|muted|steel|glacier)               s="soft" ;;
+    kintsugi|gold|content)                  s="kintsugi" ;;
+    *)
+      echo "Unknown scheme: $s (choose: faithful, vivid, soft, kintsugi)" >&2
+      return 1
+      ;;
+  esac
   SCHEME="$s"
-  local img="${CURRENT_WALL:-$(get_kde_wallpaper)}"
+  local img="${CURRENT_WALL:-$(get_active_wallpaper)}"
   apply_matugen "$img" "$MODE" "$SCHEME"
   echo "Switched palette style to: ${SCHEME#scheme-}"
   notify "Palette Style" "Applied ${SCHEME#scheme-} palette"
@@ -464,6 +523,358 @@ noctalia_osd() {
   fi
 }
 
+is_umbriel_session() {
+  [[ "${XDG_CURRENT_DESKTOP:-}" == "umbriel" ]] || pgrep -x umbriel >/dev/null 2>&1
+}
+
+apply_umbriel_fx() {
+  local profile="${1:-flow}"
+  local fx_file="$HOME/.config/umbriel/rice-fx.toml"
+  [[ -d "$HOME/.config/umbriel" ]] || return 0
+  local tmp="${fx_file}.tmp.$$"
+
+  case "${profile,,}" in
+    flow|code|default)
+      cat > "$tmp" <<'TOML'
+# Umbriel Context FX Profile — Managed by `rice` (Active: flow)
+[appearance.blur]
+enabled = true
+optimized = true
+passes = 2
+radius = 4
+noise = 0.015
+brightness = 0.90
+contrast = 0.94
+saturation = 1.12
+client_requests = true
+
+[overview]
+background_blur = true
+
+[animation]
+curve = "snappy"
+duration_ms = 180
+
+[animation.beziers]
+snappy = [0.16, 1.0, 0.3, 1.0]
+gentle = [0.22, 1.0, 0.36, 1.0]
+
+[animation.scratchpad]
+enabled = true
+blur = true
+dim = 0.35
+duration_ms = 160
+curve = "snappy"
+
+[animation.windows_in]
+enabled = true
+style = "popin"
+scale = 0.94
+duration_ms = 180
+curve = "snappy"
+
+[animation.windows_out]
+enabled = true
+style = "popin"
+scale = 0.94
+duration_ms = 140
+curve = "snappy"
+
+[animation.windows_move]
+enabled = true
+duration_ms = 170
+curve = "snappy"
+
+[animation.windows_resize]
+enabled = true
+duration_ms = 170
+curve = "snappy"
+
+[animation.workspaces]
+enabled = true
+style = "slide"
+duration_ms = 200
+curve = "gentle"
+
+[animation.overview]
+enabled = true
+duration_ms = 190
+curve = "snappy"
+workspace_curve = "gentle"
+
+[animation.border]
+enabled = true
+duration_ms = 140
+curve = "snappy"
+
+[animation.dim_unfocused]
+enabled = true
+dim = 0.08
+duration_ms = 180
+curve = "gentle"
+
+[animation.windows_minimize]
+enabled = true
+scale = 0.72
+duration_ms = 160
+curve = "snappy"
+
+[animation.windows_drag]
+physics = false
+
+[effects]
+TOML
+      ;;
+    chill|media|showcase)
+      cat > "$tmp" <<'TOML'
+# Umbriel Context FX Profile — Managed by `rice` (Active: chill)
+[appearance.blur]
+enabled = true
+optimized = true
+passes = 2
+radius = 5
+noise = 0.02
+brightness = 0.88
+contrast = 0.92
+saturation = 1.15
+client_requests = true
+
+[overview]
+background_blur = true
+
+[animation]
+curve = "gentle"
+duration_ms = 210
+
+[animation.beziers]
+snappy = [0.16, 1.0, 0.3, 1.0]
+gentle = [0.22, 1.0, 0.36, 1.0]
+
+[animation.scratchpad]
+enabled = true
+blur = true
+dim = 0.40
+duration_ms = 190
+curve = "gentle"
+
+[animation.windows_in]
+enabled = true
+style = "popin"
+scale = 0.92
+duration_ms = 210
+curve = "gentle"
+
+[animation.windows_out]
+enabled = true
+style = "popin"
+scale = 0.92
+duration_ms = 170
+curve = "gentle"
+
+[animation.windows_move]
+enabled = true
+duration_ms = 200
+curve = "gentle"
+
+[animation.windows_resize]
+enabled = true
+duration_ms = 200
+curve = "gentle"
+
+[animation.workspaces]
+enabled = true
+style = "slide"
+duration_ms = 230
+curve = "gentle"
+
+[animation.overview]
+enabled = true
+duration_ms = 220
+curve = "gentle"
+workspace_curve = "gentle"
+
+[animation.border]
+enabled = true
+duration_ms = 160
+curve = "gentle"
+
+[animation.dim_unfocused]
+enabled = true
+dim = 0.12
+duration_ms = 220
+curve = "gentle"
+
+[animation.windows_minimize]
+enabled = true
+scale = 0.68
+duration_ms = 190
+curve = "gentle"
+
+[animation.windows_drag]
+physics = false
+
+[effects]
+TOML
+      ;;
+    focus|deep|zen)
+      cat > "$tmp" <<'TOML'
+# Umbriel Context FX Profile — Managed by `rice` (Active: focus / crisp sumi-ink)
+[appearance.blur]
+enabled = false
+client_requests = false
+
+[overview]
+background_blur = false
+
+[animation]
+curve = "snappy"
+duration_ms = 135
+
+[animation.beziers]
+snappy = [0.16, 1.0, 0.3, 1.0]
+gentle = [0.22, 1.0, 0.36, 1.0]
+
+[animation.scratchpad]
+enabled = true
+blur = false
+dim = 0.35
+duration_ms = 130
+curve = "snappy"
+
+[animation.windows_in]
+enabled = true
+style = "popin"
+scale = 0.95
+duration_ms = 135
+curve = "snappy"
+
+[animation.windows_out]
+enabled = true
+style = "popin"
+scale = 0.95
+duration_ms = 115
+curve = "snappy"
+
+[animation.windows_move]
+enabled = true
+duration_ms = 135
+curve = "snappy"
+
+[animation.windows_resize]
+enabled = true
+duration_ms = 135
+curve = "snappy"
+
+[animation.workspaces]
+enabled = true
+style = "slide"
+duration_ms = 150
+curve = "snappy"
+
+[animation.overview]
+enabled = true
+duration_ms = 140
+curve = "snappy"
+
+[animation.border]
+enabled = true
+duration_ms = 110
+curve = "snappy"
+
+[animation.dim_unfocused]
+enabled = true
+dim = 0.14
+duration_ms = 150
+curve = "snappy"
+
+[animation.windows_drag]
+physics = false
+
+[effects]
+TOML
+      ;;
+    battery|eco)
+      cat > "$tmp" <<'TOML'
+# Umbriel Context FX Profile — Managed by `rice` (Active: battery / zero-GPU eco)
+[appearance.blur]
+enabled = false
+client_requests = false
+
+[overview]
+background_blur = false
+
+[animation]
+curve = "snappy"
+duration_ms = 120
+
+[animation.beziers]
+snappy = [0.16, 1.0, 0.3, 1.0]
+gentle = [0.22, 1.0, 0.36, 1.0]
+
+[animation.scratchpad]
+enabled = true
+blur = false
+dim = 0.30
+duration_ms = 115
+curve = "snappy"
+
+[animation.windows_in]
+enabled = true
+style = "popin"
+scale = 0.96
+duration_ms = 120
+curve = "snappy"
+
+[animation.windows_out]
+enabled = true
+style = "popin"
+scale = 0.96
+duration_ms = 100
+curve = "snappy"
+
+[animation.windows_move]
+enabled = true
+duration_ms = 120
+curve = "snappy"
+
+[animation.windows_resize]
+enabled = true
+duration_ms = 120
+curve = "snappy"
+
+[animation.workspaces]
+enabled = true
+style = "slide"
+duration_ms = 130
+curve = "snappy"
+
+[animation.overview]
+enabled = true
+duration_ms = 120
+curve = "snappy"
+
+[animation.border]
+enabled = false
+
+[animation.dim_unfocused]
+enabled = false
+dim = 0.0
+
+[animation.windows_drag]
+physics = false
+
+[effects]
+TOML
+      ;;
+    *)
+      rm -f "$tmp"
+      echo "Usage: rice fx <flow|chill|focus|battery>" >&2
+      return 1
+      ;;
+  esac
+  mv -f "$tmp" "$fx_file"
+}
+
 set_context() {
   local ctx="${1:-status}"
   case "${ctx,,}" in
@@ -474,11 +885,16 @@ set_context() {
     focus|deep|zen)
       CONTEXT="focus"
       save_state
-      # Switch to calm monochrome palette during deep focus
-      set_scheme monochrome >/dev/null 2>&1 || true
+      # Monochrome sumi-ink canvas if current wallpaper isn't already monochrome
+      local cur_wall="${CURRENT_WALL:-$(get_active_wallpaper)}"
+      if [[ -n "$cur_wall" ]] && ! is_monochrome_wallpaper "$cur_wall"; then
+        local ink="$WALL_DIR/Dynamic/02-vagabond-ink.png"
+        [[ -f "$ink" ]] && set_wallpaper "$ink" >/dev/null 2>&1 || true
+      fi
+      apply_umbriel_fx focus
       noctalia msg notification-dnd-set true >/dev/null 2>&1 || true
       set_bar autohide >/dev/null 2>&1 || true
-      set_tiling on >/dev/null 2>&1 || true
+      is_umbriel_session || set_tiling on >/dev/null 2>&1 || true
       if is_on_ac; then
         local sh="${GHOSTTY_SHADER:-cleave}"
         [[ "$sh" == "off" ]] && sh="cleave"
@@ -494,8 +910,8 @@ set_context() {
         save_state
         set_sound on >/dev/null 2>&1 || true
       fi
-      noctalia_osd "focus" "Focus Mode (DND + Zen)"
-      echo "Context switched to: focus (Sumi-Ink, DND ON, Zen bar, Karousel ON)"
+      noctalia_osd "focus" "Focus Mode (Sumi-Ink + Crisp)"
+      echo "Context switched to: focus (Sumi-Ink, zero-blur Umbriel, DND ON, Zen bar)"
       ;;
     flow|code|default)
       CONTEXT="flow"
@@ -503,36 +919,48 @@ set_context() {
       noctalia msg notification-dnd-set false >/dev/null 2>&1 || true
       noctalia msg nightlight-disable >/dev/null 2>&1 || true
       set_bar islands >/dev/null 2>&1 || true
-      set_tiling on >/dev/null 2>&1 || true
-      if is_on_ac && [[ "$GHOSTTY_SHADER" == "off" ]]; then
-        set_shader "${SAVED_AC_SHADER:-cleave}" >/dev/null 2>&1 || true
+      is_umbriel_session || set_tiling on >/dev/null 2>&1 || true
+      if is_on_ac; then
+        apply_umbriel_fx flow
+        [[ "$GHOSTTY_SHADER" == "off" ]] && set_shader "${SAVED_AC_SHADER:-cleave}" >/dev/null 2>&1 || true
+      else
+        apply_umbriel_fx battery
       fi
       noctalia msg power-set balanced >/dev/null 2>&1 || true
       noctalia_osd "code" "Flow Mode"
-      echo "Context switched to: flow (Balanced coding setup)"
+      echo "Context switched to: flow (Selective frosted glass, double borders)"
       ;;
-    chill|media)
+    chill|media|showcase)
       CONTEXT="chill"
       save_state
       noctalia msg notification-dnd-set false >/dev/null 2>&1 || true
       noctalia msg nightlight-enable >/dev/null 2>&1 || true
       set_bar islands >/dev/null 2>&1 || true
-      set_tiling off >/dev/null 2>&1 || true
+      if is_umbriel_session; then
+        if is_on_ac; then
+          apply_umbriel_fx chill
+        else
+          apply_umbriel_fx battery
+        fi
+      else
+        set_tiling off >/dev/null 2>&1 || true
+      fi
       set_sound off >/dev/null 2>&1 || true
       noctalia msg power-set balanced >/dev/null 2>&1 || true
       noctalia_osd "weather-clear-night" "Chill Mode"
-      echo "Context switched to: chill (Floating windows, Night Light ON, sound OFF)"
+      echo "Context switched to: chill (Soft glass blur, dim unfocused, Night Light ON, quiet keys)"
       ;;
     battery|eco)
       CONTEXT="battery"
       save_state
       [[ "$GHOSTTY_SHADER" != "off" ]] && SAVED_AC_SHADER="$GHOSTTY_SHADER"
       save_state
+      apply_umbriel_fx battery
       set_shader off >/dev/null 2>&1 || true
       set_sound off >/dev/null 2>&1 || true
       noctalia msg power-set power-saver >/dev/null 2>&1 || true
-      noctalia_osd "battery" "Battery Saver"
-      echo "Context switched to: battery (Shaders OFF, Wayvibes OFF, power-saver)"
+      noctalia_osd "battery" "Battery Saver (Zero FX)"
+      echo "Context switched to: battery (Umbriel FX OFF, Ghostty shaders OFF, Wayvibes OFF, power-saver)"
       ;;
     *)
       echo "Usage: rice ctx <focus|flow|chill|battery|status>"
@@ -562,6 +990,9 @@ handle_power() {
         local restore_sh="${SAVED_AC_SHADER:-cleave}"
         [[ "$restore_sh" == "off" ]] && restore_sh="cleave"
         [[ "$GHOSTTY_SHADER" == "off" ]] && set_shader "$restore_sh" >/dev/null 2>&1 || true
+        local restore_fx="$CONTEXT"
+        [[ "$restore_fx" == "battery" ]] && restore_fx="flow"
+        apply_umbriel_fx "$restore_fx"
         noctalia msg power-set balanced >/dev/null 2>&1 || true
         if [[ "$SAVED_AC_SOUND" == "on" ]] && ! systemctl --user is-active --quiet wayvibes.service; then
           set_sound on >/dev/null 2>&1 || true
@@ -575,10 +1006,11 @@ handle_power() {
           SAVED_AC_SOUND="off"
         fi
         save_state
+        apply_umbriel_fx battery
         set_shader off >/dev/null 2>&1 || true
         set_sound off >/dev/null 2>&1 || true
         noctalia msg power-set power-saver >/dev/null 2>&1 || true
-        noctalia_osd "battery" "On Battery — Eco Active"
+        noctalia_osd "battery" "On Battery — Eco FX Active"
       fi
       ;;
     status|*)
@@ -615,8 +1047,6 @@ resolve_shader_file() {
     sweep)       echo "shaders/cursor_sweep.glsl" ;;
     glow)        echo "shaders/cursor_glow.glsl" ;;
     slash|bs)    echo "shaders/cursor_backspace_slash.glsl" ;;
-    ripple)      echo "shaders/ripple_cursor.glsl" ;;
-    rect-ripple) echo "shaders/ripple_rectangle_cursor.glsl" ;;
     boom)        echo "shaders/sonic_boom_cursor.glsl" ;;
     rect-boom)   echo "shaders/rectangle_boom_cursor.glsl" ;;
     *)           echo "" ;;
@@ -637,8 +1067,6 @@ set_shader() {
     echo "    sweep       Crisp directional sweep"
     echo "    glow        Ambient cursor halo + Enter/line-jump pulse ring"
     echo "    slash       Vagabond Backspace katana slash + fading sparks"
-    echo "    ripple      Circular ripple ring"
-    echo "    rect-ripple Geometric rectangle ripple"
     echo "    boom        Punchy sonic-boom shockwave"
     echo "    rect-boom   Crisp rectangular shockwave"
     echo "    off         Disable custom shaders"
@@ -828,7 +1256,7 @@ tui_menu() {
       mode:toggle) set_mode toggle ;;
       scheme:pick)
         local sc
-        sc="$(printf '%s\n' "← Back" tonal-spot vibrant expressive fidelity content neutral monochrome fruit-salad \
+        sc="$(printf '%s\n' "← Back" tonal-spot vivid kintsugi steel \
           | fzf --height=100% --layout=reverse --border=rounded --border-label=" ◈ Color Scheme (Esc: back) " --prompt="Scheme ❯ " || true)"
         [[ -n "$sc" && "$sc" != "← Back" ]] && set_scheme "$sc"
         ;;
@@ -1021,12 +1449,33 @@ backup_rice() {
   local items=(
     ".gitconfig"
     ".config/noctalia"
+    ".config/umbriel/config.toml"
+    ".config/umbriel/rice-fx.toml"
+    ".config/fish/conf.d/98-noctalia-fzf.fish"
     ".config/ghostty"
     ".config/matugen"
+    ".config/mimeapps.list"
+    ".config/mpv/VERSION"
+    ".config/mpv/mpv.conf"
+    ".config/pipewire/pipewire.conf.d/10-crackfree-audio.conf"
+    ".config/wireplumber/wireplumber.conf.d/51-sof-headroom.conf"
+    ".config/mpv/input.conf"
+    ".config/mpv/script-opts/autoload.conf"
+    ".config/mpv/script-opts/select.conf"
+    ".config/mpv/script-opts/thumbfast.conf"
+    ".config/mpv/scripts"
+    ".config/mpv/shaders"
+    ".config/mpv/fonts"
+    ".config/mpv/tools/sub_helper.py"
+    ".config/bat/config"
     ".config/fastfetch/musashi-master.png"
     ".config/fish/config.fish"
-    ".config/fish/conf.d/90-noctalia-done-pulse.fish"
+    ".config/fish/fish_plugins"
+    ".config/fish/conf.d/autopair.fish"
+    ".config/fish/conf.d/sponge.fish"
     ".config/fish/functions"
+    ".config/television/config.toml"
+    ".config/television/cable"
     ".config/atuin/config.toml"
     ".config/zed/settings.json"
     ".config/fontconfig"
@@ -1045,9 +1494,15 @@ backup_rice() {
     ".config/systemd/user/wayvibes.service"
     ".config/systemd/user/rice-wallpaper-watch.path"
     ".config/systemd/user/rice-wallpaper-watch.service"
+    ".config/systemd/user/noctalia-palette-watch.path"
+    ".config/systemd/user/noctalia-palette-watch.service"
     ".config/systemd/user/rice-power-watch.service"
     ".config/systemd/user/rice-mic-guard.service"
+    ".config/systemd/user/easyeffects.service"
     ".local/bin/rice"
+    ".local/bin/noctalia-template-sync"
+    ".local/bin/setup-boot-greeter"
+    ".local/bin/session-ctl"
     ".local/bin/rice-sound-daemon"
     ".local/bin/rice-power-daemon"
     ".local/bin/rice-mic-guard"
@@ -1055,6 +1510,7 @@ backup_rice() {
     ".local/bin/rice-colorpick"
     ".local/share/easyeffects/output"
     ".local/share/easyeffects/input"
+    ".local/share/easyeffects/autoload"
     ".local/share/applications/noctalia-launcher.desktop"
     ".local/share/applications/noctalia-clipboard.desktop"
     ".local/share/applications/noctalia-emoji.desktop"
@@ -1063,14 +1519,17 @@ backup_rice() {
     ".local/share/applications/ghostty-scratchpad.desktop"
     ".local/share/applications/rice-ocr.desktop"
     ".local/share/applications/rice-switcher.desktop"
+    ".local/share/icons/hicolor/scalable/apps/rice-switcher.svg"
+    ".local/share/applications/Zen_Browser-2.desktop"
     ".local/share/kwin/scripts/karousel"
     ".local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
     ".local/share/fonts/lockscreen"
+    ".local/share/fonts/HugeiconsTerm.ttf"
   )
 
   # Auto-include active Zen Browser chrome CSS if present
   local zen_css
-  for zen_css in "$HOME"/.config/zen/*/chrome/userChrome.css; do
+  for zen_css in "$HOME"/.config/zen/*/chrome/userChrome.css "$HOME"/.config/zen/*/chrome/userContent.css; do
     if [[ -f "$zen_css" ]]; then
       items+=("${zen_css#"$HOME"/}")
     fi
@@ -1153,10 +1612,11 @@ restore_rice() {
     fi
   done
 
-  chmod +x "$HOME"/.local/bin/rice* 2>/dev/null || true
+  chmod +x "$HOME"/.local/bin/rice* "$HOME/.local/bin/session-ctl" 2>/dev/null || true
   update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+  fc-cache -f 2>/dev/null || true
   systemctl --user daemon-reload 2>/dev/null || true
-  systemctl --user enable --now noctalia.service rice-wallpaper-watch.path rice-power-watch.service rice-mic-guard.service 2>/dev/null || true
+  systemctl --user enable --now noctalia.service noctalia-palette-watch.path rice-wallpaper-watch.path rice-power-watch.service rice-mic-guard.service 2>/dev/null || true
   rm -f "$STATE_DIR/last_synced_wall"
   "$HOME/.local/bin/rice" sync >/dev/null 2>&1 || true
   echo "Restore complete! Log out and back in once so all KWin/shortcut changes load cleanly."
@@ -1177,6 +1637,11 @@ show_status() {
   echo "Shader    : $GHOSTTY_SHADER"
   echo "Sound     : $sound_state"
   echo "Power     : $(is_on_ac && echo AC || echo Battery) (auto-eco: $POWER_AUTO)"
+  local mem_line swap_tiers
+  mem_line="$(free -h | awk '/^Mem:/ {printf "%s / %s (avail %s)", $3, $2, $7}')"
+  swap_tiers="$(swapon --noheadings --show=NAME,SIZE,USED,PRIO 2>/dev/null | awk '{sub("^/dev/","",$1); printf "%s%s %s used/%s [p%s]", (NR>1?" + ":""), $1, $3, $2, $4}')"
+  echo "Memory    : ${mem_line:-unknown}"
+  [[ -n "$swap_tiers" ]] && echo "Swap      : $swap_tiers"
   if [[ -f "$STATE_DIR/palette.json" ]] && command -v jq >/dev/null 2>&1; then
     echo "Colors    :"
     for key in primary secondary tertiary surface on_surface; do
@@ -1194,21 +1659,21 @@ rice — Sensory Context Engine & Dynamic Desktop Controller
 
 Usage:
   rice ctx <mode>         Switch sensory context (focus, flow, chill, battery, status)
+  rice fx <profile>       Switch Umbriel motion/blur profile (flow, chill, focus, battery)
   rice wall [name|path]   Pick wallpaper interactively (fzf+preview) or by name
   rice next | prev        Cycle through wallpapers & recolor everything
   rice random             Pick a random wallpaper & recolor everything
   rice mode [dark|light]  Switch dark/light mode (or toggle with no arg)
-  rice scheme [name]      Change color personality (tonal-spot, vibrant, expressive,
-                          fidelity, neutral, monochrome, fruit-salad)
+  rice scheme [name]      Change color personality (faithful, vivid, soft, kintsugi)
   rice bar [style]        Control Noctalia bar & dock (islands, autohide, hide, show, toggle)
-  rice tile [on|off]      Toggle Karousel scrollable tiling
+  rice tile [on|off]      Toggle Karousel scrollable tiling (KDE Plasma backup session)
   rice shader [name]      Switch Ghostty GPU cursor shader (cleave, arc, kintsugi, off)
   rice sound [cmd]        Mechanical keyboard sound (on, off, toggle, pack <name>, vol <num>)
   rice power [cmd]        Auto AC/Battery saver (auto, off, apply, status)
   rice logo <wall|path>   Set Fastfetch logo (vagabond, wall, or custom PNG)
-  rice tui | gui          Open floating Matugen-themed FZF Command Palette
+  rice tui | gui          Open floating Noctalia-themed FZF Command Palette
   rice status             Show live context, hardware & color swatches
-  rice sync               Sync colors from your current KDE/Noctalia wallpaper
+  rice sync               Sync Noctalia palette & all app templates from current wallpaper
   rice backup | restore   Backup or restore full dotfiles & package lists
   rice guide              Read your plain-English shortcuts & setup cheat sheet
 EOF
@@ -1229,6 +1694,7 @@ case "${1:-help}" in
   mode)   set_mode "${2:-toggle}" ;;
   scheme|palette) set_scheme "${2:-}" ;;
   bar|preset)     set_bar "${2:-toggle}" ;;
+  fx)             apply_umbriel_fx "${2:-flow}" && echo "Umbriel FX profile: ${2:-flow}" ;;
   tile|tiling)    set_tiling "${2:-toggle}" ;;
   shader)         set_shader "${2:-}" ;;
   sound)          set_sound "${2:-toggle}" "${3:-}" ;;

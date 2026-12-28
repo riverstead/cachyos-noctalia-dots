@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""
+noctalia-template-sync — Single-Source-of-Truth Palette Renderer
+
+Reads Noctalia's live resolved palette (~/.config/luciole/colors.toml) and renders
+all app templates declared in ~/.config/matugen/config.toml with 100% pixel-identical
+hexes across Bar, Dock, Umbriel, GTK, Ghostty, Zen, Zed, Starship, Fish, Fastfetch,
+Btop, Cava, Yazi, Lazygit, Delta, Television, MPV, and Limine.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+HOME = Path.home()
+NOCTALIA_COLORS = HOME / ".config/luciole/colors.toml"
+MATUGEN_CONFIG = HOME / ".config/matugen/config.toml"
+LOCK_FILE = HOME / ".cache/rice/noctalia-sync.lock"
+
+TOKEN_RE = re.compile(
+    r"\{\{\s*colors\.([a-z0-9_]+)\.(default|dark|light)\.([a-z0-9_]+)\s*\}\}"
+)
+
+
+def parse_hex(h: str) -> tuple[int, int, int]:
+    h = h.strip().lstrip("#")
+    if len(h) == 8:
+        h = h[:6]
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def to_hex(rgb: tuple[int, int, int]) -> str:
+    return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+
+
+def blend(c1: str, c2: str, t: float) -> str:
+    r1, g1, b1 = parse_hex(c1)
+    r2, g2, b2 = parse_hex(c2)
+    return to_hex((
+        round(r1 + (r2 - r1) * t),
+        round(g1 + (g2 - g1) * t),
+        round(b1 + (b2 - b1) * t),
+    ))
+
+
+def luminance(c: str) -> float:
+    r, g, b = parse_hex(c)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+
+
+def enrich_palette(raw: dict[str, str]) -> dict[str, str]:
+    pal = {k: v.strip() for k, v in raw.items() if isinstance(v, str)}
+    surf = pal.get("surface", "#111214")
+    is_dark = luminance(surf) < 0.5
+
+    if "outline" not in pal:
+        ov = pal.get("outline_variant", "#2e3136")
+        osv = pal.get("on_surface_variant", "#a6a4a0")
+        pal["outline"] = blend(ov, osv, 0.5)
+
+    if "surface_container_lowest" not in pal:
+        pal["surface_container_lowest"] = (
+            blend(surf, "#000000", 0.28) if is_dark else blend(surf, "#ffffff", 0.55)
+        )
+
+    pal.setdefault("surface_dim", blend(surf, "#000000", 0.12))
+    pal.setdefault("surface_bright", blend(surf, "#ffffff", 0.14 if is_dark else 0.08))
+    pal.setdefault("background", surf)
+    pal.setdefault("on_background", pal.get("on_surface", "#eceae6"))
+    pal.setdefault("inverse_surface", pal.get("on_surface", "#eceae6"))
+    pal.setdefault("inverse_on_surface", surf)
+    pal.setdefault("inverse_primary", pal.get("primary_container", pal.get("primary", "#e06c65")))
+    return pal
+
+
+def format_color(hex_val: str, fmt: str) -> str:
+    r, g, b = parse_hex(hex_val)
+    clean = to_hex((r, g, b))
+    if fmt == "hex":
+        return clean
+    if fmt == "hex_stripped":
+        return clean[1:]
+    if fmt == "red":
+        return str(r)
+    if fmt == "green":
+        return str(g)
+    if fmt == "blue":
+        return str(b)
+    if fmt == "rgb":
+        return f"rgb({r}, {g}, {b})"
+    if fmt == "rgba":
+        return f"rgba({r}, {g}, {b}, 1.0)"
+    raise KeyError(f"Unsupported format: {fmt}")
+
+
+def expand(path_str: str) -> Path:
+    return Path(os.path.expandvars(os.path.expanduser(path_str)))
+
+
+def main() -> int:
+    force = "--force" in sys.argv[1:]
+
+    if not NOCTALIA_COLORS.is_file():
+        print(f"noctalia-template-sync: missing {NOCTALIA_COLORS}", file=sys.stderr)
+        return 1
+    if not MATUGEN_CONFIG.is_file():
+        print(f"noctalia-template-sync: missing {MATUGEN_CONFIG}", file=sys.stderr)
+        return 1
+
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOCK_FILE, "w") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+
+        with open(NOCTALIA_COLORS, "rb") as f:
+            raw_toml = tomllib.load(f)
+
+        palettes = {
+            "default": enrich_palette(raw_toml.get("colors", {})),
+            "dark": enrich_palette(raw_toml.get("dark", raw_toml.get("colors", {}))),
+            "light": enrich_palette(raw_toml.get("light", raw_toml.get("colors", {}))),
+        }
+
+        with open(MATUGEN_CONFIG, "rb") as f:
+            cfg = tomllib.load(f)
+
+        templates = cfg.get("templates", {})
+        hooks: list[str] = []
+        changed_count = 0
+
+        def replace_match(match: re.Match[str]) -> str:
+            token, polarity, fmt = match.group(1), match.group(2), match.group(3)
+            pal = palettes[polarity]
+            if token not in pal:
+                print(
+                    f"noctalia-template-sync: unknown token {token}.{polarity}.{fmt}",
+                    file=sys.stderr,
+                )
+                return match.group(0)
+            return format_color(pal[token], fmt)
+
+        for name, spec in templates.items():
+            in_path = expand(spec["input_path"])
+            out_path = expand(spec["output_path"])
+            if not in_path.is_file():
+                print(
+                    f"noctalia-template-sync: skipping {name} (missing {in_path})",
+                    file=sys.stderr,
+                )
+                continue
+
+            rendered = TOKEN_RE.sub(replace_match, in_path.read_text(encoding="utf-8"))
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+
+            old_content = out_path.read_text(encoding="utf-8") if out_path.is_file() else None
+            if force or rendered != old_content:
+                tmp_path = out_path.with_name(f".{out_path.name}.tmp.{os.getpid()}")
+                tmp_path.write_text(rendered, encoding="utf-8")
+                os.replace(tmp_path, out_path)
+                changed_count += 1
+                hook = spec.get("post_hook")
+                if hook and hook not in hooks:
+                    hooks.append(hook)
+
+        for hook in hooks:
+            subprocess.run(["/bin/sh", "-c", hook], check=False)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

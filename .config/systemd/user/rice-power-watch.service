@@ -1,6 +1,8 @@
 [Unit]
 Description=Event-driven AC/Battery optimizer for rice
-After=graphical-session.target noctalia.service
+PartOf=graphical-session.target
+Wants=pipewire-pulse.service
+After=graphical-session.target pipewire-pulse.service noctalia.service
 
 [Service]
 Type=simple
@@ -9,4 +11,4 @@ Restart=on-failure
 RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target

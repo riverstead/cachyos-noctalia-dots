@@ -1,0 +1,54 @@
+[metadata]
+name = "systemd"
+description = "Browse user and system systemd units with live status and journal preview"
+requirements = ["systemctl", "journalctl"]
+
+[source]
+command = [
+  { name = "All", run = "{ systemctl --user list-units --all --no-legend --no-pager --plain | awk '{print \"user\\t\"$1\"\\t\"$3\"\\t\"$4}'; systemctl list-units --all --no-legend --no-pager --plain | awk '{print \"system\\t\"$1\"\\t\"$3\"\\t\"$4}'; }" },
+  { name = "User", run = "systemctl --user list-units --all --no-legend --no-pager --plain | awk '{print \"user\\t\"$1\"\\t\"$3\"\\t\"$4}'" },
+  { name = "System", run = "systemctl list-units --all --no-legend --no-pager --plain | awk '{print \"system\\t\"$1\"\\t\"$3\"\\t\"$4}'" },
+]
+shell = "bash"
+output = "{split:\t:1}"
+
+[preview]
+command = """
+if [ '{split:\t:0}' = 'user' ]; then
+  SYSTEMD_COLORS=1 systemctl --user status '{split:\t:1}' --no-pager --lines=15
+  printf '\\n--- recent journal ---\\n'
+  journalctl --user -u '{split:\t:1}' -n 20 --no-pager --output=short-iso
+else
+  SYSTEMD_COLORS=1 systemctl status '{split:\t:1}' --no-pager --lines=15
+  printf '\\n--- recent journal ---\\n'
+  journalctl -u '{split:\t:1}' -n 20 --no-pager --output=short-iso
+fi
+"""
+shell = "bash"
+
+[ui]
+preview_panel = { header = "[{split:\t:0}] {split:\t:1}" }
+
+[actions.logs]
+description = "Follow live journal logs for unit"
+command = """
+if [ '{split:\t:0}' = 'user' ]; then
+  journalctl --user -fu '{split:\t:1}'
+else
+  journalctl -fu '{split:\t:1}'
+fi
+"""
+shell = "bash"
+mode = "execute"
+
+[actions.restart]
+description = "Restart selected unit"
+command = """
+if [ '{split:\t:0}' = 'user' ]; then
+  systemctl --user restart '{split:\t:1}'
+else
+  sudo systemctl restart '{split:\t:1}'
+fi
+"""
+shell = "bash"
+mode = "execute"
