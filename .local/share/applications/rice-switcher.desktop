@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Rice Switcher
-GenericName=Dynamic Theme & Wallpaper Switcher
-Comment=Switch wallpapers, Material You palettes, top bar styles, and auto-tiling
-Exec=sh -c "$HOME/.local/bin/rice gui"
+Name=Rice Hub
+GenericName=Dynamic Theme & Wallpaper Control Deck
+Comment=Control contexts, Faithful+ palette, Ghostty shaders, and WayVibes sound packs
+Exec=noctalia msg panel-toggle local/rice-hub:hub
 Icon=rice-switcher
 Terminal=false
 Categories=Settings;DesktopSettings;Utility;

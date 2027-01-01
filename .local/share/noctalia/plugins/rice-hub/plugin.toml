@@ -1,0 +1,20 @@
+id = "local/rice-hub"
+name = "Rice Hub"
+version = "2.0.0"
+plugin_api = 60
+author = "local"
+license = "MIT"
+icon = "palette"
+description = "Native frosted-glass control deck for rice contexts, live wallpaper & Faithful+ palette, Ghostty shaders, and WayVibes."
+dependencies = ["bash"]
+tags = ["theming", "umbriel", "panel", "utility"]
+
+[[panel]]
+id = "hub"
+entry = "panel.luau"
+width = 680
+height = 655
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"
+capture_keys = ["Escape", "r", "1", "2", "3", "4"]

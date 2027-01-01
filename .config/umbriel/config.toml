@@ -11,7 +11,11 @@
 files = []
 
 [include.optional]
-files = ["rice-fx.toml", "noctalia.toml"]
+files = [
+  "/usr/share/umbriel/effects/animation/squash/effect.toml",
+  "rice-fx.toml",
+  "noctalia.toml",
+]
 
 # ==============================================================================
 # General & Polkit (Noctalia is managed by noctalia.service, NOT autostart)
@@ -28,7 +32,6 @@ nvidia_sync_workaround = false
 # Environment (Native Wayland @ 1.25x for Electron, Zen, Qt & SDL)
 # ==============================================================================
 [environment]
-# LANG = "en_US.UTF-8"  # Uncomment if your /etc/locale.conf lacks a .UTF-8 suffix (needed by btop)
 ELECTRON_OZONE_PLATFORM_HINT = "auto"
 MOZ_ENABLE_WAYLAND = "1"
 QT_QPA_PLATFORM = "wayland;xcb"
@@ -36,7 +39,7 @@ QT_QPA_PLATFORMTHEME = "kde"
 SDL_VIDEODRIVER = "wayland"
 
 # ==============================================================================
-# Display & Scaling (HP i7-1260P Intel Iris Xe, 1920x1080@60 @ 1.25x)
+# Display & Scaling (adjust for your monitor via `umbriel outputs`)
 # ==============================================================================
 [output.eDP-1]
 mode = "1920x1080@60"
@@ -53,11 +56,11 @@ min_workspaces = 1
 # Input (Natural Scroll ON for Synaptics Touchpad, OFF for Mouse)
 # ==============================================================================
 [input.cursor]
-theme = "Bibata-Modern-Classic"
+theme = "Posy_Cursor_Black_125_175"
 size = 24
 hardware_cursor = true
 hide_when_typing = true
-hide_timeout_ms = 4000
+hide_timeout_ms = 0
 
 [input.keyboard]
 numlock_toggle = true
@@ -67,10 +70,6 @@ natural_scroll = false
 accel_profile = "adaptive"
 scroll_factor = 3.0
 
-# Example per-device sensitivity override:
-# [[input.device]]
-# name = "Your Mouse Name"
-# sensitivity = -0.6
 
 [input.touchpad]
 enabled = true
@@ -110,8 +109,8 @@ drag_opacity = 0.85
 [appearance.shadow]
 enabled = true
 offset_x = 0
-offset_y = 8
-softness = 18
+offset_y = 10
+softness = 24
 
 [appearance.title_bar]
 mode = "off"
@@ -119,10 +118,10 @@ mode = "off"
 [appearance.tab_bar]
 style = "titles"
 font = "Inter 10"
-height = 26
-padding = 10
-tab_gap = 4
-corner_radius = 8
+height = 28
+padding = 12
+tab_gap = 6
+corner_radius = 10
 visible = true
 hide_when_single = true
 max_tabs = 6
@@ -135,7 +134,7 @@ overflow = "scroll"
 titles = true
 close_buttons = true
 right_button_pan = true
-zoom = 0.5
+zoom = 0.48
 
 [overview.spread]
 all_workspaces = true
@@ -144,7 +143,7 @@ workspace_strip = true
 
 [hot_corners.top_left]
 enabled = true
-delay_ms = 500
+delay_ms = 280
 action = "overview-open"
 
 [animation.layers]
@@ -166,7 +165,7 @@ extent_presets = [0.333, 0.5, 0.667, 1.0]
 
 [layout.scrolling]
 default_extent_fraction = 0.5
-center_focused = "on_overflow"
+center_focused = "always"
 center_on_overview_select = true
 center_underfull_strip = true
 
@@ -219,9 +218,6 @@ default_scrolling_extent = 0.85
 match.app_id = "^dev[.]zed[.]Zed$"
 default_scrolling_extent = 0.667
 
-[[window_rule]]
-match.app_id = "^(antigravity|Antigravity)$"
-default_scrolling_extent = 0.667
 
 [[window_rule]]
 match.app_id = "^com[.]mitchellh[.]ghostty$"
@@ -308,15 +304,16 @@ default_pinned = true
 "Mod" = "spawn noctalia msg panel-toggle launcher"
 "Mod+Q" = { action = "window-close", repeat = false }
 "Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
-"Mod+Semicolon" = { action = "spawn noctalia msg panel-toggle launcher /emo", repeat = false }
+"Mod+Semicolon" = { action = "spawn noctalia msg panel-toggle local/gifi:search", repeat = false }
 "Mod+N" = { action = "spawn noctalia msg panel-toggle control-center notifications", repeat = false }
 "Mod+Slash" = { action = "cheatsheet-toggle", repeat = false }
-"Mod+Alt+R" = { action = 'spawn sh -c "$HOME/.local/bin/rice gui"', repeat = false }
+"Mod+Alt+R" = { action = "spawn noctalia msg panel-toggle local/rice-hub:hub", repeat = false }
 "Mod+Alt+W" = { action = "spawn noctalia msg panel-toggle wallpaper", repeat = false }
 "Alt+Tab" = { action = "spawn noctalia msg window-switcher hold all", repeat = false }
 "Alt+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold all reverse", repeat = false }
 "Mod+Alt+L" = { action = 'spawn sh -c "$HOME/.local/bin/session-ctl lock"', repeat = false }
 "Mod+Escape" = "session-quit"
+"XF86PowerOff" = { action = "spawn noctalia msg panel-toggle session", repeat = false }
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 
 # Screenshots (Noctalia Native)
@@ -357,7 +354,8 @@ default_pinned = true
 "Mod+C" = { action = "column-center", repeat = false }
 
 # Layout Mode Switching, Window State & Sizing
-"Mod+Y" = { action = "workspace-set-layout toggle scrolling dwindle master stacking", repeat = false }
+"Mod+Y" = { action = "spawn noctalia msg panel-toggle local/layout-picker:picker", repeat = false }
+"Mod+Shift+Y" = { action = "workspace-set-layout toggle scrolling dwindle master stacking", repeat = false }
 "Mod+Alt+T" = { action = "layout-toggle-split", repeat = false }
 "Mod+T" = { action = "window-toggle-floating", repeat = false }
 "Mod+Shift+T" = { action = "window-focus-switch-floating", repeat = false }

@@ -27,6 +27,7 @@ CONTEXT="flow"
 POWER_AUTO="on"
 SAVED_AC_SHADER="cleave"
 SAVED_AC_SOUND="on"
+AUTOMATCH="on"
 
 # Load saved state if present
 if [[ -f "$STATE_FILE" ]]; then
@@ -49,6 +50,7 @@ CONTEXT="$CONTEXT"
 POWER_AUTO="$POWER_AUTO"
 SAVED_AC_SHADER="$SAVED_AC_SHADER"
 SAVED_AC_SOUND="$SAVED_AC_SOUND"
+AUTOMATCH="$AUTOMATCH"
 EOF
 }
 
@@ -253,17 +255,28 @@ apply_matugen() {
       ;;
   esac
 
-  # 1. Single Source of Truth: let Noctalia generate the active palette first
+  # 1. Single Source of Truth: let Noctalia generate/load the active palette first
   #    and render all custom templates directly from Noctalia's exact hexes.
   #    Only fall back to standalone matugen when Noctalia is not running (e.g. KDE Plasma).
   if command -v noctalia >/dev/null 2>&1 && systemctl --user is-active --quiet noctalia.service; then
-    if is_monochrome_wallpaper "$img"; then
+    if [[ "${AUTOMATCH:-on}" == "on" && -x "$HOME/.local/bin/rice-faithful-gen" ]]; then
+      local cur_mode
+      cur_mode="$(noctalia msg theme-mode-get 2>/dev/null || true)"
+      if [[ -n "$mode" && "$cur_mode" != "$mode" ]]; then
+        noctalia msg theme-mode-set "$mode" >/dev/null 2>&1 || true
+      fi
+      # color-scheme-set triggers Noctalia's template pipeline automatically;
+      # avoid calling templates-apply twice (which doubles papirus-icons time).
+      "$HOME/.local/bin/rice-faithful-gen" --apply "$img" >/dev/null 2>&1 || true
+    elif is_monochrome_wallpaper "$img"; then
       sync_noctalia_scheme "$noctalia_scheme" "$mode" "$bw_palette"
+      noctalia msg templates-apply >/dev/null 2>&1 || true
+      sleep 0.15
     else
       sync_noctalia_scheme "$noctalia_scheme" "$mode" ""
+      noctalia msg templates-apply >/dev/null 2>&1 || true
+      sleep 0.15
     fi
-    noctalia msg templates-apply >/dev/null 2>&1 || true
-    sleep 0.12
     if [[ -x "$HOME/.local/bin/noctalia-template-sync" ]]; then
       "$HOME/.local/bin/noctalia-template-sync" >/dev/null 2>&1 || true
     fi
@@ -293,8 +306,8 @@ apply_matugen() {
     fi
   fi
 
-  # 4. Sync KDE Lockscreen + Fastfetch logo (run `noctalia msg greeter-sync` manually if using noctalia-greeter)
-  sync_lockscreen "$img"
+  # 4. Sync KDE Lockscreen (non-blocking) + Fastfetch logo
+  ( sync_lockscreen "$img" ) >/dev/null 2>&1 &
   if [[ "$LOGO_MODE" == "custom" && -f "$CUSTOM_LOGO" ]]; then
     update_fetch_logo "$CUSTOM_LOGO"
   elif [[ "$LOGO_MODE" == "wall" ]]; then
@@ -540,87 +553,82 @@ apply_umbriel_fx() {
 [appearance.blur]
 enabled = true
 optimized = true
-passes = 2
-radius = 4
-noise = 0.015
-brightness = 0.90
+passes = 3
+radius = 5
+noise = 0.018
+brightness = 0.89
 contrast = 0.94
-saturation = 1.12
+saturation = 1.14
 client_requests = true
 
 [overview]
 background_blur = true
 
 [animation]
-curve = "snappy"
-duration_ms = 180
+curve = "fluid"
 
 [animation.beziers]
 snappy = [0.16, 1.0, 0.3, 1.0]
 gentle = [0.22, 1.0, 0.36, 1.0]
 
+[animation.springs]
+crisp = { damping = 0.88, stiffness = 720 }
+fluid = { damping = 0.84, stiffness = 460 }
+settle = { damping = 0.94, stiffness = 540 }
+
 [animation.scratchpad]
 enabled = true
 blur = true
-dim = 0.35
-duration_ms = 160
-curve = "snappy"
+dim = 0.38
+curve = "crisp"
 
 [animation.windows_in]
 enabled = true
 style = "popin"
-scale = 0.94
-duration_ms = 180
-curve = "snappy"
+scale = 0.92
+curve = "crisp"
 
 [animation.windows_out]
 enabled = true
 style = "popin"
-scale = 0.94
-duration_ms = 140
-curve = "snappy"
+scale = 0.92
+curve = "crisp"
 
 [animation.windows_move]
 enabled = true
-duration_ms = 170
-curve = "snappy"
+curve = "fluid"
+effect = "squash"
 
 [animation.windows_resize]
 enabled = true
-duration_ms = 170
-curve = "snappy"
+curve = "fluid"
 
 [animation.workspaces]
 enabled = true
 style = "slide"
-duration_ms = 200
-curve = "gentle"
+curve = "fluid"
 
 [animation.overview]
 enabled = true
-duration_ms = 190
-curve = "snappy"
-workspace_curve = "gentle"
+curve = "fluid"
+workspace_curve = "fluid"
 
 [animation.border]
 enabled = true
-duration_ms = 140
-curve = "snappy"
+curve = "crisp"
 
 [animation.dim_unfocused]
 enabled = true
-dim = 0.08
-duration_ms = 180
-curve = "gentle"
+dim = 0.13
+curve = "settle"
 
 [animation.windows_minimize]
 enabled = true
 scale = 0.72
-duration_ms = 160
-curve = "snappy"
+curve = "settle"
 
 [animation.windows_drag]
-physics = false
+physics = true
 
 [effects]
 TOML
@@ -631,87 +639,82 @@ TOML
 [appearance.blur]
 enabled = true
 optimized = true
-passes = 2
-radius = 5
-noise = 0.02
-brightness = 0.88
+passes = 3
+radius = 6
+noise = 0.022
+brightness = 0.87
 contrast = 0.92
-saturation = 1.15
+saturation = 1.16
 client_requests = true
 
 [overview]
 background_blur = true
 
 [animation]
-curve = "gentle"
-duration_ms = 210
+curve = "silk"
 
 [animation.beziers]
 snappy = [0.16, 1.0, 0.3, 1.0]
 gentle = [0.22, 1.0, 0.36, 1.0]
 
+[animation.springs]
+crisp = { damping = 0.86, stiffness = 620 }
+silk = { damping = 0.80, stiffness = 380 }
+settle = { damping = 0.92, stiffness = 460 }
+
 [animation.scratchpad]
 enabled = true
 blur = true
-dim = 0.40
-duration_ms = 190
-curve = "gentle"
+dim = 0.42
+curve = "crisp"
 
 [animation.windows_in]
 enabled = true
 style = "popin"
-scale = 0.92
-duration_ms = 210
-curve = "gentle"
+scale = 0.90
+curve = "crisp"
 
 [animation.windows_out]
 enabled = true
 style = "popin"
-scale = 0.92
-duration_ms = 170
-curve = "gentle"
+scale = 0.90
+curve = "crisp"
 
 [animation.windows_move]
 enabled = true
-duration_ms = 200
-curve = "gentle"
+curve = "silk"
+effect = "squash"
 
 [animation.windows_resize]
 enabled = true
-duration_ms = 200
-curve = "gentle"
+curve = "silk"
 
 [animation.workspaces]
 enabled = true
 style = "slide"
-duration_ms = 230
-curve = "gentle"
+curve = "silk"
 
 [animation.overview]
 enabled = true
-duration_ms = 220
-curve = "gentle"
-workspace_curve = "gentle"
+curve = "silk"
+workspace_curve = "silk"
 
 [animation.border]
 enabled = true
-duration_ms = 160
-curve = "gentle"
+curve = "crisp"
 
 [animation.dim_unfocused]
 enabled = true
-dim = 0.12
-duration_ms = 220
-curve = "gentle"
+dim = 0.16
+curve = "settle"
 
 [animation.windows_minimize]
 enabled = true
 scale = 0.68
-duration_ms = 190
-curve = "gentle"
+curve = "settle"
 
 [animation.windows_drag]
-physics = false
+physics = true
 
 [effects]
 TOML
@@ -1020,12 +1023,14 @@ handle_power() {
 }
 
 sync_from_kde() {
-  local img
-  img="$(get_active_wallpaper)"
-  [[ -z "$img" || ! -f "$img" ]] && return 0
-  local last=""
-  [[ -f "$STATE_DIR/last_synced_wall" ]] && last="$(cat "$STATE_DIR/last_synced_wall")"
-  if [[ "$img" != "$last" ]]; then
+  local attempt img last
+  for attempt in 1 2 3 4; do
+    img="$(get_active_wallpaper)"
+    [[ -z "$img" || ! -f "$img" ]] && return 0
+    last=""
+    [[ -f "$STATE_DIR/last_synced_wall" ]] && last="$(cat "$STATE_DIR/last_synced_wall")"
+    [[ "$img" == "$last" ]] && return 0
+
     # Keep KDE Plasma's underlying wallpaper in sync with Noctalia's picker
     if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
       local kde_cur
@@ -1034,7 +1039,7 @@ sync_from_kde() {
     fi
     apply_matugen "$img" "$MODE" "$SCHEME"
     notify "Auto-Themed" "Synced colors to $(basename "$img")"
-  fi
+  done
 }
 
 resolve_shader_file() {
@@ -1267,7 +1272,7 @@ tui_menu() {
         [[ -n "$sh" && "$sh" != "← Back" ]] && set_shader "$sh"
         ;;
       color:pick)
-        setsid -f bash -c 'sleep 0.15; exec $HOME/.local/bin/rice-colorpick' >/dev/null 2>&1 </dev/null
+        setsid -f bash -c 'sleep 0.15; exec "$HOME/.local/bin/rice-colorpick"' >/dev/null 2>&1 </dev/null
         break
         ;;
       sound:pick)
@@ -1341,89 +1346,135 @@ set_logo() {
 
 write_readme() {
   cat <<'MD'
-# My CachyOS Setup — Quick Cheat Sheet
+# CachyOS Laptop Setup & Dotfiles 
 
-A simple reference for everything on this laptop so you never have to remember a shortcut or command.
+Complete reference and declarative backup for this laptop so every shortcut, hardware fix, audio tweak, and restore step lives in one place.
+
+- **Hardware:** Arch / CachyOS Laptop or Desktop
+- **OS & Boot:** CachyOS (Arch Linux) · Limine bootloader + Snapper snapshots · `greetd` + Noctalia Greeter
+- **Desktop:** **Umbriel** Wayland compositor (primary, spring physics + `squash` + drag inertia + centered scrolling) + **Noctalia Shell 5.8** (frosted glass bar/dock + live frosted lockscreen + unified Hugeicons) · KDE Plasma 6 (backup session)
+- **Daily Stack:** Ghostty + Fish + Starship + Atuin · Zed · Zen Browser · Luciole · Kate *(named-session stash)* · `snapshot` *(PipeWire camera)* · mpv + `mpv-notty` · EasyEffects + PipeWire · `Posy_Cursor_Black_125_175`
 
 ---
 
-## 1. Everyday Keyboard Shortcuts
+## 1. Everyday Keyboard Shortcuts (Umbriel + Noctalia)
 
-### Moving & Resizing Windows (Karousel Scrollable Tiling)
+### Window Navigation, Layouts & Workspaces
 | Keys | What it does |
 |---|---|
-| `Meta + Left` / `Right` *(or `Meta + A` / `D`)* | Switch focus to the window on the left / right |
-| `Meta + Up` / `Down` *(or `Meta + W` / `S`)* | Switch focus up / down inside a stacked column |
-| `Meta + R` | Cycle window width: **50% → 75% → 100%** *(use this instead of Maximize for smooth flow)* |
-| `Meta + Shift + R` | Cycle window width in reverse |
-| `Meta + Shift + A` / `D` | Move window into the left / right column |
-| `Meta + X` | Stack / unstack windows sharing the same column |
-| `Meta + Space` | Float / unfloat the current window |
-| `Meta + 1` .. `4` | Jump straight to column 1–4 |
+| `Mod + Arrows` *(or `H/J/K/L`)* | Move focus left / down / up / right |
+| `Mod + Shift + Arrows` *(or `H/J/K/L`)* | Move column left/right or window up/down |
+| `Mod + R` / `Mod + Shift + R` | Cycle column width forward / backward |
+| `Mod + Minus` / `Mod + Equal` | Fine-tune column width (`-2%` / `+2%`) |
+| `Mod + C` | Center active column |
+| `Mod + W` / `Mod + Alt + Left/Right` | Toggle tabbed column / switch tabs |
+| `Mod + Y` / `Mod + Shift + Y` | Visual **Layout Picker** carousel (`local/layout-picker`, `Current → Target` live preview, `Esc` revert) / instant layout cycle |
+| `Mod + T` / `Mod + F` / `Mod + M` | Toggle floating / fullscreen / maximize to edges |
+| `Mod + O` / `Mod + Shift + O` | Toggle overview / spread overview |
+| `Mod + 1`..`9` / `Mod + Shift + 1`..`9` | Switch to / move window to workspace 1–9 |
+| `Mod + Q` | Close focused window |
 
-### Quick Popups & Tools
+### Scratchpads, Shell Popups & Session
 | Keys | What it does |
 |---|---|
-| ``Meta + ` `` *(key below Esc)* | Pop up centered **Ghostty scratchpad** (click outside to hide) |
-| `Meta + Shift + P` | Open **Rice Command Palette** (wallpapers, modes, shaders, sounds) |
-| `Meta + Shift + O` | **Screen OCR** — drag over any text on screen to copy it |
-| `Meta + Shift + C` | **Color Picker** — click any pixel to copy its `#hex` code |
-| `Meta + Alt + S` | **Screenshot & Annotate** — drag region to draw/blur/copy |
-| `Meta` | App launcher (also finds recent **Zed** projects) |
-| `Meta + V` | Clipboard history |
-| `Meta + .` | Emoji picker |
-| `Meta + N` | Notifications panel |
-| `Meta + E` | File manager (Luciole) |
+| `Mod` *(tap)* | Noctalia app launcher (includes Zed recent projects) |
+| `Mod + Return` | Open Ghostty terminal |
+| ``Mod + ` `` / `Mod + E` / `Mod + Space` | Toggle named scratchpads (`term`, `files`, `quick`) |
+| `Mod + V` / `Mod + ;` / `Mod + N` | Clipboard history / **Gifi** Emoji, Kaomoji, Math & GIF picker (`wtype` auto-paste) / Notifications |
+| `Mod + Alt + R` / `Mod + Alt + W` | Open **Rice Hub** native control deck (`local/rice-hub`, also on Dock) / Wallpaper picker |
+| `Mod + /` | Umbriel keybind cheatsheet |
+| `Print` / `Shift + Print` / `Mod + Shift + S` | Region screenshot / Fullscreen / Screenshot & annotate |
+| `Mod + Alt + L` | Lock screen (Noctalia lockscreen + fingerprint) |
+| **`Power Button` (tap)** | Toggle Noctalia floating **Session Menu** (`1` Lock, `2` Logout, `3` Suspend, `4` Reboot, `5` Shutdown, `Esc` cancel) |
+| **`Power Button` (long press ~5s)** | Clean shutdown (`HandlePowerKeyLongPress=poweroff`) |
 
 ---
 
-## 2. `rice` Commands (Desktop & Mood Control)
+## 2. Power, Idle & Sleep Behavior
 
-Open Ghostty and run:
-- `rice tui` *(or `Meta + Shift + P`)* — Interactive menu with HD wallpaper previews
-- `rice ctx focus` — **Focus mode:** Do Not Disturb on, auto-hide top bar, monochrome theme, muted keys
-- `rice ctx flow` — **Normal coding mode:** Balanced defaults
-- `rice ctx chill` — **Relaxed mode:** Floating windows, Night Light on, quiet keys
-- `rice ctx battery` — **Battery saver:** Shaders off, keyboard sounds off, power-saver CPU
-- `rice wall` — Pick wallpaper with HD preview (recolors whole desktop + terminal + Zed + Zen)
-- `rice next` / `rice random` — Cycle or randomize wallpaper
-- `rice mode` — Toggle dark / light mode
-- `rice shader cleave` / `arc` / `kintsugi` / `off` — Switch Ghostty cursor effect
-- `rice sound on` / `off` / `pack` — Control mechanical keyboard typing sounds
-- `rice tile` — Turn scrollable tiling on or off
-- `rice bar autohide` / `islands` — Auto-hide top bar (dock stays hover-accessible) or keep it always visible
-- `rice status` — See active mode, wallpaper, shader, and colors
-- `rice guide` — Print this cheat sheet right in Ghostty
+- **Idle chain** (`~/.local/state/noctalia/settings.toml` → Noctalia Settings → **Power → Idle**):
+  - **Idle Dim:** `30s` fullscreen fade warning before lock
+  - **Lock:** `600s` (10 min) — keeps downloads/background tasks running
+  - **Screen Off:** `660s` (11 min) — powers off display; background tasks keep running
+  - **Lock & Suspend:** `OFF` (900s preset disabled) — laptop stays awake with screen off until lid close or manual suspend
+  - **Caffeine:** Toggling Caffeine ON pauses all idle timers; OFF resumes them
+- **Lid close:** Handled by `systemd-logind` (suspends cleanly) + Noctalia `lock_before_suspend = true` (locks before sleeping).
+- **Power button override:** `system/etc/systemd/logind.conf.d/power-button.conf` sets `HandlePowerKey=ignore` + `HandlePowerKeyLongPress=poweroff` so Umbriel’s `XF86PowerOff` bind opens Noctalia’s session menu instead of shutting down on accidental taps.
 
 ---
 
-## 3. Terminal & Coding Shortcuts (Ghostty + Fish)
+## 3. Hardware Fixes & Customizations
 
-- **Ghostty splits & tabs:** `Ctrl+Shift+T` new tab · `Alt+Shift+D` split right · `Alt+Shift+E` split down · `Alt+Arrows` move between splits · `Ctrl+Shift+Z` zoom split · `Ctrl+Shift+F5` reload config
-- **`Ctrl + R`** — Smart command history (starts filtered to your **current folder**; press `Ctrl+R` again to search everywhere)
-- **`Alt + S`** — Quick fuzzy finder (files, git branches, text, etc.)
-- **`z <name>`** — Jump straight to any folder you've visited before
-- **`y`** — Fast terminal file manager (quitting `q` lands you in that folder)
-- **`lg`** — Visual Git screen (stage, commit, push, browse diffs)
-- **`gs` / `gd` / `gl`** — Short Git status, colorful side-by-side diff, and visual log
-- **`mon` / `vis` / `fetch`** — System monitor (`btop`), audio visualizer (`cava`), Musashi system info (`fastfetch`)
-- **Top bar accordion (top-right pill):** Click to inspect/kill running localhost dev ports (`portctl`) or manage Docker containers (`mini-docker`)
+### Greeter & Boot
+- `greetd` runs `/usr/bin/noctalia-greeter-session` (backed up at `system/etc/greetd/config.toml`), synced with Noctalia’s wallpaper & theme.
+
+### Motion, Visual Presentation & Faithful+ Color Engine
+- **Umbriel kinetic feel (`rice-fx.toml` + `config.toml`):**
+  - Native **`[animation.springs]`** (`crisp`, `fluid`, `settle`) across window open/close, column moves, resizes, workspace slides, scratchpads, and overview (synced into `rice ctx flow` and `chill`).
+  - Restrained built-in **`squash`** shader on `windows_move` + **`[animation.windows_drag] physics = true`** for weighted drag inertia.
+  - **`center_focused = "always"`** on the scrolling rail, softer floating shadows (`offset_y = 10, softness = 24`), pill tab bars, `zoom = 0.48` overview, and `280ms` top-left overview hot corner.
+- **Cursor:** **`Posy_Cursor_Black_125_175`** (pre-scaled crisp for 1.25× display) synced across Umbriel, GTK2/3/4, `gsettings`, XWayland, and KDE; 4-second inactivity auto-hide disabled (`hide_timeout_ms = 0`).
+- **Frosted Glass Bar, Dock & Lockscreen (`noctalia/config.toml`):**
+  - Real compositor blur (`compositor_blur = true`, `0.74` opacity) on top-bar capsules & floating bottom dock + click-through dead-zone gaps (`dead_zone.click_through = true`).
+  - Unified **Hugeicons** SVGs in `~/.config/noctalia/icons/` (`cachyos.svg` crisp outline, `wallpaper.svg`, `clipboard.svg`, `control-center.svg`, `session.svg`, `cpu.svg`, `ram.svg`).
+  - Bottom dock tuned with `magnification_scale = 1.32`, `icon_saturation = 0.96`, and `show_instance_count = true`; launcher uses **`app_grid = true`** (visual grid for apps & `/emo` emoji picker).
+  - **Live Frosted-Glass Lockscreen:** `blurred_desktop = true` (`blur_intensity = 0.48`, `tint_intensity = 0.34`, `dnd = true`, `["fade", "zoom"]` transition), `Cinzel`/`Cormorant Garamond` typography, and smoked-glass login pill card.
+- **Faithful+ OKLab Dynamic Colors (`~/.local/bin/rice-faithful-gen`):**
+  - Event-driven (~0.3s on wallpaper switch, **0% idle CPU/RAM**): analyzes any wallpaper’s pixels in perceptual OKLab, extracts up to 3 focal hues onto tuned dark obsidian glass, and uses **`Ink-Crimson`** / warm/cool ink on pure B&W wallpapers (never dull Monochrome).
+  - Uses atomic A/B slots (`Auto-Faithful-A` ↔ `Auto-Faithful-B`) so Noctalia always reloads cleanly, synced across all apps via `noctalia-template-sync`.
+  - Tunable constants live at the top of `~/.local/bin/rice-faithful-gen` (`ACCENT_CHROMA_BOOST`, `SURFACE_DARK_L`, `SURFACE_TINT_GAIN`).
+
+### Custom Noctalia v5 Luau Plugins (`~/.local/share/noctalia/plugins/`)
+- **`local/gifi` (`Mod + ;`):** Offline-first Emoji, Kaomoji, Math Symbols, and GIPHY/KLIPY GIF picker with `Tab` category switching, shared Noctalia frequently-used history, and instant `wtype` auto-paste.
+- **`local/layout-picker` (`Mod + Y`):** Top-center animated per-workspace Umbriel layout carousel (`Scrolling`, `Dwindle`, `Master`, `Stacking`). Subscribed live to Umbriel’s `workspaces` stream (`noctalia.compositor.subscribe`) so external `Mod + Shift + Y` toggles slide the picker in real time; shows `Workspace N · Current → Target`, applies on `Enter`, and reverts cleanly on `Esc`.
+- **`local/umbriel-scroll-dots` (Top-Left `workspace_hub`):** Minimalist scrolling-strip column minimap (`service.luau` + `bar.luau`, zero polling). Fixed-width hover slots prevent layout shift; click any unfocused dot to jump directly, click the active pill or gap to cycle next, right-click for previous, or scroll wheel (`onScroll` with gesture debounce) to step 1 column at a time via native `noctalia.umbriel.action`.
+- **`local/rice-hub` v2 (`Mod + Alt + R` & Dock icon):** Native frosted-glass Noctalia control deck with hover-glow Context/Motion FX cards (`1`–`4`), live wallpaper preview thumbnail (`ui.image`), clickable Faithful+ color swatches (click to copy `#hex`), animated `ui.toggle` / `ui.segmented` / `ui.slider` controls for Faithful+, Dark/Light, Ghostty GPU cursor shaders, WayVibes sound packs + volume, and one-click `Sync`, `Backup` (60s timeout), and `TUI`.
+
+### Fastfetch (`~/.config/matugen/templates/fastfetch.jsonc`)
+- Musashi sumi-ink portrait (`kitty-direct`), hairline `system`/`hardware` tree with custom Hugeicons glyphs, and an edge-aligned live Faithful+ ANSI **Pac-Man Arcade Run** bar (`󰮯  • • • • •  6×󰊠  󱁂`) that adapts automatically to every wallpaper palette.
 
 ---
 
-## 4. Things That Happen Automatically
+## 4. `rice` Commands & Terminal Shortcuts (Ghostty + Fish)
 
-- **Unplugging power:** Automatically turns off GPU terminal shaders & keyboard clicks and switches to power-saver; restores everything when plugged back in (`rice power off` to disable).
-- **Using your mic (calls/voice):** Automatically mutes mechanical keyboard click sounds while your mic is active, and unmutes when done.
-- **Long terminal commands (>10s):** If you switch workspaces while a build/install runs, the top-bar workspace pill pulses when it finishes.
-- **EasyEffects audio presets:** Open **EasyEffects** to enable `Laptop-Clarity` (speakers) or `Mic-Studio-RNNoise` (AI mic noise removal).
+### `rice` CLI
+- `rice tui` / `rice gui` — Interactive menu / GUI switcher with wallpaper previews
+- `rice ctx focus | flow | chill | battery` — Switch full desktop context profiles
+- `rice wall | next | random | mode` — Wallpaper & dark/light theme sync (desktop + Ghostty + Zed + Zen + mpv)
+- `rice automatch on | off | test | now` — Toggle or preview the **Faithful+ OKLab** dynamic palette generator
+- `rice shader cleave | arc | kintsugi | off` — Ghostty cursor shader
+- `rice sound on | off | pack` — Mechanical keyboard typing sounds (`wayvibes`)
+- `rice bar autohide | islands | hide | show` — Noctalia bar visibility
+- `rice status` / `rice guide` — Inspect active state / display this cheat sheet
+
+### Terminal & Dev Tools
+- **Ghostty splits & tabs:** `Ctrl+Shift+T` new tab · `Alt+Shift+D` split right · `Alt+Shift+E` split down · `Alt+Arrows` move between splits · `Ctrl+Shift+Z` zoom · `Ctrl+Shift+F5` reload
+- **`Ctrl + R`** (Atuin) · **`Alt + S`** (Television fuzzy finder) · **`z <name>`** (zoxide) · **`y`** (Yazi file manager)
+- **`lg`** (lazygit) · **`gs` / `gd` / `gl`** (Git helpers) · **`mon` / `vis` / `fetch`** (`btop` / `cava` / `fastfetch`)
+
+### Automatic Daemons
+- **`rice-power-watch.service`:** Switches to power-saver and pauses GPU shaders & keyboard clicks on battery; restores on AC.
+- **`rice-mic-guard.service`:** Auto-mutes `wayvibes` keyboard clicks whenever a mic recording stream is active.
+- **`noctalia-palette-watch.path` / `rice-wallpaper-watch.path`:** Auto-syncs Matugen templates when theme or wallpaper changes.
 
 ---
 
 ## 5. Backup & Restore
 
-- **Save changes to GitHub:** `rice backup` *(saves all configs + installed native & AUR package lists)*
-- **Restore on a fresh CachyOS install:** `rice restore`
+- **Push latest changes to this private repo:**
+  ```bash
+  rice backup
+  ```
+  Saves all tracked configs, Noctalia `settings.toml`, custom local Noctalia plugins (`~/.local/share/noctalia/plugins/`), `~/.local/bin` scripts, EasyEffects presets, system drop-ins (`system/etc/...`), the pinned fingerprint `PKGBUILD` (`system/pkgbuilds/...`), package manifests (`packages/`), and regenerates this `README.md`.
+
+- **Restore on a fresh CachyOS install:**
+  1. Run `rice restore` (or clone this repo and copy `.config`, `.local`, `.gitconfig`, install `packages/native.txt` & `packages/aur.txt`).
+  2. Optional root-level system drop-ins (`logind` power-button override, `greetd` greeter):
+     ```bash
+     sudo install -Dm644 system/etc/systemd/logind.conf.d/power-button.conf /etc/systemd/logind.conf.d/power-button.conf
+     sudo systemctl reload systemd-logind
+     sudo install -Dm644 system/etc/greetd/config.toml /etc/greetd/config.toml
+     ```
 MD
 }
 
@@ -1448,17 +1499,21 @@ backup_rice() {
 
   local items=(
     ".gitconfig"
+    ".gtkrc-2.0"
     ".config/noctalia"
     ".config/umbriel/config.toml"
     ".config/umbriel/rice-fx.toml"
+    ".config/gtk-3.0/settings.ini"
+    ".config/gtk-4.0/settings.ini"
+    ".config/xsettingsd/xsettingsd.conf"
+    ".config/kcminputrc"
+    ".config/katerc"
     ".config/fish/conf.d/98-noctalia-fzf.fish"
     ".config/ghostty"
     ".config/matugen"
     ".config/mimeapps.list"
     ".config/mpv/VERSION"
     ".config/mpv/mpv.conf"
-    ".config/pipewire/pipewire.conf.d/10-crackfree-audio.conf"
-    ".config/wireplumber/wireplumber.conf.d/51-sof-headroom.conf"
     ".config/mpv/input.conf"
     ".config/mpv/script-opts/autoload.conf"
     ".config/mpv/script-opts/select.conf"
@@ -1468,6 +1523,7 @@ backup_rice() {
     ".config/mpv/fonts"
     ".config/mpv/tools/sub_helper.py"
     ".config/bat/config"
+    ".config/fastfetch/config.jsonc"
     ".config/fastfetch/musashi-master.png"
     ".config/fish/config.fish"
     ".config/fish/fish_plugins"
@@ -1500,6 +1556,7 @@ backup_rice() {
     ".config/systemd/user/rice-mic-guard.service"
     ".config/systemd/user/easyeffects.service"
     ".local/bin/rice"
+    ".local/bin/rice-faithful-gen"
     ".local/bin/noctalia-template-sync"
     ".local/bin/setup-boot-greeter"
     ".local/bin/session-ctl"
@@ -1508,6 +1565,8 @@ backup_rice() {
     ".local/bin/rice-mic-guard"
     ".local/bin/rice-ocr"
     ".local/bin/rice-colorpick"
+    ".local/state/noctalia/settings.toml"
+    ".local/share/noctalia/plugins"
     ".local/share/easyeffects/output"
     ".local/share/easyeffects/input"
     ".local/share/easyeffects/autoload"
@@ -1520,7 +1579,6 @@ backup_rice() {
     ".local/share/applications/rice-ocr.desktop"
     ".local/share/applications/rice-switcher.desktop"
     ".local/share/icons/hicolor/scalable/apps/rice-switcher.svg"
-    ".local/share/applications/Zen_Browser-2.desktop"
     ".local/share/kwin/scripts/karousel"
     ".local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
     ".local/share/fonts/lockscreen"
@@ -1543,8 +1601,8 @@ backup_rice() {
     gh repo create "$repo" --private --description "CachyOS + KDE Plasma 6 + Noctalia + Ghostty dotfiles" --source="$tmp/repo" --remote=origin >/dev/null 2>&1
   fi
 
-  # Refresh tracked dotfiles & package manifests cleanly
-  rm -rf "$tmp/repo/.config" "$tmp/repo/.local" "$tmp/repo/.gitconfig" "$tmp/repo/packages"
+  # Refresh tracked dotfiles, system drop-ins & package manifests cleanly
+  rm -rf "$tmp/repo/.config" "$tmp/repo/.local" "$tmp/repo/.gitconfig" "$tmp/repo/packages" "$tmp/repo/system"
   local count=0
   for rel in "${items[@]}"; do
     if [[ -e "$HOME/$rel" ]]; then
@@ -1554,11 +1612,25 @@ backup_rice() {
     fi
   done
 
-  # Export declarative native & AUR package lists for clean restores
+  # Snapshot non-secret root-level system drop-ins & custom local PKGBUILDs
+  local sys_files=(
+    "/etc/systemd/logind.conf.d/power-button.conf"
+    "/etc/greetd/config.toml"
+  )
+  local sys_f
+  for sys_f in "${sys_files[@]}"; do
+    if [[ -r "$sys_f" ]]; then
+      mkdir -p "$tmp/repo/system$(dirname "$sys_f")"
+      cp -a "$sys_f" "$tmp/repo/system$sys_f"
+      ((count++)) || true
+    fi
+  done
+
+  # Export declarative native, AUR, and local-PKGBUILD package lists for clean restores
   if command -v pacman >/dev/null 2>&1; then
     mkdir -p "$tmp/repo/packages"
     pacman -Qqen | sort > "$tmp/repo/packages/native.txt"
-    pacman -Qqem | sort > "$tmp/repo/packages/aur.txt"
+    pacman -Qqem | sort > "$tmp/repo/packages/aur.txt" || true
   fi
 
   write_readme > "$tmp/repo/README.md"
@@ -1606,20 +1678,20 @@ restore_rice() {
     return 0
   fi
 
-  for top in .gitconfig .config .local; do
+  for top in .gitconfig .gtkrc-2.0 .config .local; do
     if [[ -e "$tmp/repo/$top" ]]; then
       cp -a "$tmp/repo/$top" "$HOME/"
     fi
   done
 
-  chmod +x "$HOME"/.local/bin/rice* "$HOME/.local/bin/session-ctl" 2>/dev/null || true
+  chmod +x "$HOME"/.local/bin/rice* "$HOME/.local/bin/session-ctl" "$HOME/.local/bin/gmail-mailto" "$HOME/.local/bin/mpv-notty" "$HOME/.local/bin/noctalia-template-sync" 2>/dev/null || true
   update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
   fc-cache -f 2>/dev/null || true
   systemctl --user daemon-reload 2>/dev/null || true
-  systemctl --user enable --now noctalia.service noctalia-palette-watch.path rice-wallpaper-watch.path rice-power-watch.service rice-mic-guard.service 2>/dev/null || true
+  systemctl --user enable --now noctalia.service noctalia-palette-watch.path rice-wallpaper-watch.path rice-power-watch.service rice-mic-guard.service easyeffects.service wayvibes.service 2>/dev/null || true
   rm -f "$STATE_DIR/last_synced_wall"
   "$HOME/.local/bin/rice" sync >/dev/null 2>&1 || true
-  echo "Restore complete! Log out and back in once so all KWin/shortcut changes load cleanly."
+  echo "Restore complete!"
 }
 
 show_status() {
@@ -1692,6 +1764,35 @@ case "${1:-help}" in
   prev)   cycle_wallpaper prev ;;
   random) cycle_wallpaper random ;;
   mode)   set_mode "${2:-toggle}" ;;
+  automatch)
+    case "${2:-status}" in
+      on|enable)
+        AUTOMATCH="on"
+        save_state
+        local_w="$(get_active_wallpaper)"
+        echo "Faithful+ OKLab palette generator: ON"
+        [[ -n "$local_w" && -f "$local_w" ]] && apply_matugen "$local_w" "$MODE" "$SCHEME"
+        ;;
+      off|disable)
+        AUTOMATCH="off"
+        save_state
+        echo "Faithful+ OKLab palette generator: OFF (using Noctalia built-in wallpaper generator)"
+        local_w="$(get_active_wallpaper)"
+        [[ -n "$local_w" && -f "$local_w" ]] && apply_matugen "$local_w" "$MODE" "$SCHEME"
+        ;;
+      test)
+        local_w="$(get_active_wallpaper)"
+        [[ -n "$local_w" && -f "$local_w" ]] && "$HOME/.local/bin/rice-faithful-gen" --dry-run "$local_w"
+        ;;
+      now|apply)
+        local_w="$(get_active_wallpaper)"
+        [[ -n "$local_w" && -f "$local_w" ]] && apply_matugen "$local_w" "$MODE" "$SCHEME"
+        ;;
+      *)
+        echo "Faithful+ OKLab palette generator: ${AUTOMATCH:-on} (usage: rice automatch [on|off|test|now])"
+        ;;
+    esac
+    ;;
   scheme|palette) set_scheme "${2:-}" ;;
   bar|preset)     set_bar "${2:-toggle}" ;;
   fx)             apply_umbriel_fx "${2:-flow}" && echo "Umbriel FX profile: ${2:-flow}" ;;

@@ -1,0 +1,26 @@
+id = "local/umbriel-scroll-dots"
+name = "Umbriel Scroll Dots"
+version = "1.0.0"
+plugin_api = 54
+author = "local"
+license = "MIT"
+icon = "dots"
+description = "Minimalist scrolling-strip column minimap for Umbriel in the bar. Click any pill to focus that column."
+dependencies = ["umbriel"]
+tags = ["umbriel", "bar", "indicator", "service"]
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "dots"
+entry = "bar.luau"
+
+[[setting]]
+key = "min_columns"
+type = "int"
+default = 2
+min = 1
+max = 5
+label_key = "settings.min_columns"

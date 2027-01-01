@@ -44,7 +44,7 @@ umbriel_overview_type_to_launch_enabled = true
 
 [shell.animation]
 enabled = true
-speed = 1.25
+speed = 1.15
 
 [shell.greeter_sync]
 auto_sync = true
@@ -84,6 +84,7 @@ clipboard_position = "center"
 
 [shell.launcher]
 layout = "simple"
+app_grid = true
 search_position = "top"
 compact = false
 width = 640
@@ -159,16 +160,19 @@ transition_duration = 750.0
 path = ""
 
 # ============================================================================
-# Editorial Lockscreen — Boxless Typography + Battery + Native Media + Pill Unlock
+# Frosted-Glass Editorial Lockscreen — Live Desktop Blur + Glass Login Pill
 # ============================================================================
 [lockscreen]
 enabled = true
-blur_intensity = 0.18
-tint_intensity = 0.24
+blurred_desktop = true
+blur_intensity = 0.48
+tint_intensity = 0.34
 tint_color = "surface"
+dnd = true
 lock_before_suspend = true
-transition = ["fade", "disc"]
-transition_duration = 700.0
+transition = ["fade", "zoom"]
+transition_duration = 520.0
+edge_smoothness = 0.45
 
 [lockscreen_widgets]
 enabled = true
@@ -213,9 +217,9 @@ battery = "auto"
 type = "clock"
 output = "eDP-1"
 cx = 768.0
-cy = 200.0
-box_width = 620.0
-box_height = 185.0
+cy = 224.0
+box_width = 640.0
+box_height = 190.0
 placement_width = 1536.0
 placement_height = 864.0
 rotation = 0.0
@@ -232,8 +236,8 @@ shadow = true
 type = "clock"
 output = "eDP-1"
 cx = 768.0
-cy = 298.0
-box_width = 520.0
+cy = 326.0
+box_width = 540.0
 box_height = 42.0
 placement_width = 1536.0
 placement_height = 864.0
@@ -251,19 +255,19 @@ shadow = true
 type = "login_box"
 output = "eDP-1"
 cx = 768.0
-cy = 672.0
-box_width = 760.0
-box_height = 192.0
+cy = 656.0
+box_width = 560.0
+box_height = 196.0
 placement_width = 1536.0
 placement_height = 864.0
 rotation = 0.0
 
 [lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
 background_color = "surface_container"
-background_opacity = 0.0
-background_radius = 20.0
+background_opacity = 0.44
+background_radius = 28.0
 center_password_text = true
-input_opacity = 0.86
+input_opacity = 0.88
 input_radius = 32.0
 layout = "regular"
 show_caps_lock = true
@@ -280,15 +284,15 @@ show_weather = false
 type = "audio_visualizer"
 output = "eDP-1"
 cx = 768.0
-cy = 834.0
-box_width = 540.0
-box_height = 38.0
+cy = 826.0
+box_width = 560.0
+box_height = 40.0
 placement_width = 1536.0
 placement_height = 864.0
 rotation = 0.0
 
 [lockscreen_widgets.widget.lock_vis.settings]
-bands = 36
+bands = 48
 mirrored = true
 centered = true
 show_wave = true
@@ -317,26 +321,26 @@ radius_top_right = 22
 radius_bottom_left = 22
 radius_bottom_right = 22
 concave_edge_corners = false
-background_opacity = 0.95
-compositor_blur = false
+background_opacity = 0.74
+compositor_blur = true
 border = "outline_variant"
 border_width = 1.0
 shadow = true
 icon_size = 36
-icon_saturation = 0.85
+icon_saturation = 0.96
 icon_shadow = true
 item_spacing = 12
 cross_axis_padding = 10
 main_axis_padding = 18
 magnification = true
-magnification_scale = 1.18
+magnification_scale = 1.32
 active_opacity = 1.0
 active_scale = 1.0
-inactive_opacity = 0.90
+inactive_opacity = 0.92
 inactive_scale = 0.92
 show_running = true
 show_dots = true
-show_instance_count = false
+show_instance_count = true
 auto_hide = true
 smart_auto_hide = true
 auto_hide_reveal_delay_ms = 60
@@ -366,7 +370,7 @@ radius_bottom_left = 0
 radius_bottom_right = 0
 concave_edge_corners = false
 background_opacity = 0.0
-compositor_blur = false
+compositor_blur = true
 border = "outline_variant"
 border_width = 0.0
 shadow = true
@@ -377,7 +381,7 @@ hover_highlight = true
 # Floating obsidian pill capsules with whisper-thin rim
 capsule = true
 capsule_fill = "surface_container"
-capsule_opacity = 0.96
+capsule_opacity = 0.74
 capsule_padding = 13.0
 capsule_thickness = 0.90
 capsule_border_width = 1.0
@@ -389,16 +393,20 @@ start = [
 center = ["clock"]
 end = ["group:utilities", "group:sysmon", "group:hardware", "group:system"]
 
+[bar.default.dead_zone]
+click_through = true
+
 [[bar.default.capsule_group]]
 id = "workspace_hub"
 members = [
   "launcher",
   "wallpaper",
   "workspaces",
+  "local/umbriel-scroll-dots:dots",
   "samxu29/umbriel-scratchpad:bar",
 ]
 fill = "surface_container"
-opacity = 0.96
+opacity = 0.74
 border_width = 1.0
 padding = 8.0
 
@@ -411,7 +419,7 @@ members = [
   "tray",
 ]
 fill = "surface_container"
-opacity = 0.96
+opacity = 0.74
 border_width = 1.0
 padding = 8.0
 accordion = true
@@ -421,7 +429,7 @@ accordion_direction = "start"
 id = "sysmon"
 members = ["cpu", "ram"]
 fill = "surface_container"
-opacity = 0.96
+opacity = 0.74
 border_width = 1.0
 padding = 8.0
 
@@ -429,7 +437,7 @@ padding = 8.0
 id = "hardware"
 members = ["network", "bluetooth", "volume", "brightness", "battery"]
 fill = "surface_container"
-opacity = 0.96
+opacity = 0.74
 border_width = 1.0
 padding = 8.0
 
@@ -437,14 +445,34 @@ padding = 8.0
 id = "system"
 members = ["control-center", "session"]
 fill = "surface_container"
-opacity = 0.96
+opacity = 0.74
 border_width = 1.0
 padding = 8.0
 
 # --- Individual Widget Tuning -----------------------------------------------
 [widget.launcher]
 type = "launcher"
-custom_image = "/usr/share/icons/hicolor/scalable/apps/org.cachyos.hello.svg"
+custom_image = "~/.config/noctalia/icons/cachyos.svg"
+custom_image_colorize = true
+
+[widget.wallpaper]
+type = "wallpaper"
+custom_image = "~/.config/noctalia/icons/wallpaper.svg"
+custom_image_colorize = true
+
+[widget.clipboard]
+type = "clipboard"
+custom_image = "~/.config/noctalia/icons/clipboard.svg"
+custom_image_colorize = true
+
+[widget.control-center]
+type = "control-center"
+custom_image = "~/.config/noctalia/icons/control-center.svg"
+custom_image_colorize = true
+
+[widget.session]
+type = "session"
+custom_image = "~/.config/noctalia/icons/session.svg"
 custom_image_colorize = true
 
 [widget.cpu]
@@ -482,6 +510,12 @@ art_size = 20.0
 max_length = 185.0
 min_length = 90.0
 
+["/dev/input/by-path/platform-i8042-serio-0-event-kbd"]
+audio_spectrum = true
+tappy_mode = true
+rave_mode = false
+use_mpris_filter = true
+
 [widget.notifications]
 type = "notifications"
 show_glyph = true
@@ -513,35 +547,35 @@ show_label = true
 # Compositor-aware session actions (KDE Plasma 6 / Umbriel + Noctalia)
 [[shell.session.actions]]
 action = "lock"
-command = "sh -c '$HOME/.local/bin/session-ctl lock'"
+command = "sh -c \"$HOME/.local/bin/session-ctl lock\""
 enabled = true
 shortcut = "1"
 variant = "default"
 
 [[shell.session.actions]]
 action = "logout"
-command = "sh -c '$HOME/.local/bin/session-ctl logout'"
+command = "sh -c \"$HOME/.local/bin/session-ctl logout\""
 enabled = true
 shortcut = "2"
 variant = "default"
 
 [[shell.session.actions]]
 action = "lock_and_suspend"
-command = "sh -c '$HOME/.local/bin/session-ctl suspend'"
+command = "sh -c \"$HOME/.local/bin/session-ctl suspend\""
 enabled = true
 shortcut = "3"
 variant = "default"
 
 [[shell.session.actions]]
 action = "reboot"
-command = "sh -c '$HOME/.local/bin/session-ctl reboot'"
+command = "sh -c \"$HOME/.local/bin/session-ctl reboot\""
 enabled = true
 shortcut = "4"
 variant = "default"
 
 [[shell.session.actions]]
 action = "shutdown"
-command = "sh -c '$HOME/.local/bin/session-ctl shutdown'"
+command = "sh -c \"$HOME/.local/bin/session-ctl shutdown\""
 enabled = true
 shortcut = "5"
 variant = "destructive"

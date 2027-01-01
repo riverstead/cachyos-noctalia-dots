@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""
+rice-faithful-gen — Tunable Perceptual OKLab "Faithful+" Noctalia v2 Palette Generator
+
+Reads any wallpaper's actual pixels via ffmpeg (0% idle CPU/RAM, ~55ms on change)
+and synthesizes a cohesive, WCAG-legible Noctalia v2 palette (~/.config/noctalia/palettes/Auto-Faithful.json)
+that preserves the wallpaper's true focal hues while keeping dark frosted-glass surfaces
+deep, clean, and refined (and never outputs dull Monochrome on B&W ink art).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+PALETTE_DIR = HOME / ".config/noctalia/palettes"
+SLOT_A = "Auto-Faithful-A"
+SLOT_B = "Auto-Faithful-B"
+LUCIOLE_COLORS = HOME / ".config/luciole/colors.toml"
+
+# ============================================================================
+# Tunable Knobs (adjust anytime to customize the feel across ALL wallpapers)
+# ============================================================================
+ACCENT_CHROMA_BOOST = 1.15   # Multiplier on extracted accent chroma (1.0 = literal, 1.25 = punchier)
+ACCENT_MIN_CHROMA   = 0.095  # Floor so accents never look washed-out grey
+ACCENT_MAX_CHROMA   = 0.180  # Ceiling so accents stay refined, never garish neon
+PRIMARY_DARK_L      = 0.74   # Target OKLab lightness for dark-mode primary (crisp readability)
+SECONDARY_DARK_L    = 0.76   # Target OKLab lightness for dark-mode secondary
+TERTIARY_DARK_L     = 0.75   # Target OKLab lightness for dark-mode tertiary
+SURFACE_DARK_L      = 0.172  # Base obsidian surface lightness (lower = deeper OLED black)
+SURFACE_TINT_GAIN   = 0.42   # How much wallpaper shadow color tints dark glass (0.0 = pure neutral)
+SURFACE_MAX_CHROMA  = 0.022  # Cap on dark surface tint so glass stays dark obsidian, never muddy
+
+
+# --- OKLab / OKLCh <-> sRGB math (Bjorn Ottosson exact matrices) ------------
+
+def srgb_to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def linear_to_srgb(c: float) -> float:
+    c = max(0.0, min(1.0, c))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def rgb_to_oklab(r: float, g: float, b: float) -> tuple[float, float, float]:
+    lr, lg, lb = srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b)
+    l = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb
+    m = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb
+    s = 0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb
+    l_ = math.copysign(abs(l) ** (1.0 / 3.0), l)
+    m_ = math.copysign(abs(m) ** (1.0 / 3.0), m)
+    s_ = math.copysign(abs(s) ** (1.0 / 3.0), s)
+    L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_
+    a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    b_ = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    return (L, a, b_)
+
+
+def oklab_to_linear_rgb(L: float, a: float, b: float) -> tuple[float, float, float]:
+    l_ = L + 0.3963377774 * a + 0.2158037573 * b
+    m_ = L - 0.1055613458 * a - 0.0638541728 * b
+    s_ = L - 0.0894841775 * a - 1.2914855480 * b
+    l = l_ * l_ * l_
+    m = m_ * m_ * m_
+    s = s_ * s_ * s_
+    r = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    b_ = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    return (r, g, b_)
+
+
+def in_srgb_gamut(L: float, a: float, b: float) -> bool:
+    r, g, bl = oklab_to_linear_rgb(L, a, b)
+    eps = -1e-4
+    return (eps <= r <= 1.0 + 1e-4) and (eps <= g <= 1.0 + 1e-4) and (eps <= bl <= 1.0 + 1e-4)
+
+
+def oklch_to_hex(L: float, C: float, h_deg: float) -> str:
+    """Convert OKLCh to hex with exact hue-preserving binary-search gamut clipping."""
+    L = max(0.0, min(1.0, L))
+    C = max(0.0, C)
+    rad = math.radians(h_deg % 360.0)
+    ca, cb = math.cos(rad), math.sin(rad)
+
+    if not in_srgb_gamut(L, C * ca, C * cb):
+        lo, hi = 0.0, C
+        for _ in range(18):
+            mid = 0.5 * (lo + hi)
+            if in_srgb_gamut(L, mid * ca, mid * cb):
+                lo = mid
+            else:
+                hi = mid
+        C = lo
+
+    lr, lg, lb = oklab_to_linear_rgb(L, C * ca, C * cb)
+    r = round(linear_to_srgb(lr) * 255)
+    g = round(linear_to_srgb(lg) * 255)
+    b = round(linear_to_srgb(lb) * 255)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def oklab_to_lch(L: float, a: float, b: float) -> tuple[float, float, float]:
+    return (L, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360.0)
+
+
+def hue_diff(h1: float, h2: float) -> float:
+    d = abs(h1 - h2) % 360.0
+    return min(d, 360.0 - d)
+
+
+def clamp(v: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, v))
+
+
+# --- Wallpaper Pixel Analysis -----------------------------------------------
+
+def sample_image_rgb(path: Path, w: int = 80, h: int = 45) -> list[tuple[float, float, float]]:
+    cmd = [
+        "ffmpeg",
+        "-v", "error",
+        "-i", str(path),
+        "-vf", f"scale={w}:{h}:flags=area",
+        "-f", "rawvideo",
+        "-pix_fmt", "rgb24",
+        "-frames:v", "1",
+        "pipe:1",
+    ]
+    raw = subprocess.check_output(cmd, timeout=8)
+    return [
+        (raw[i] / 255.0, raw[i + 1] / 255.0, raw[i + 2] / 255.0)
+        for i in range(0, len(raw) - 2, 3)
+    ]
+
+
+def extract_color_dna(path: Path) -> dict:
+    pixels = sample_image_rgb(path)
+    n = max(len(pixels), 1)
+    labs = [rgb_to_oklab(*px) for px in pixels]
+    lchs = [oklab_to_lch(*lab) for lab in labs]
+
+    low_chroma = sum(1 for _, C, _ in lchs if C < 0.028)
+    mono_ratio = low_chroma / n
+    mean_a = sum(x[1] for x in labs) / n
+    mean_b = sum(x[2] for x in labs) / n
+    mean_chroma = sum(C for _, C, _ in lchs) / n
+
+    # Shadow / ambient tint from darkest 45% of pixels
+    sorted_by_L = sorted(labs, key=lambda x: x[0])
+    shadow_slice = sorted_by_L[: max(1, int(n * 0.45))]
+    sh_L = sum(x[0] for x in shadow_slice) / len(shadow_slice)
+    sh_a = sum(x[1] for x in shadow_slice) / len(shadow_slice)
+    sh_b = sum(x[2] for x in shadow_slice) / len(shadow_slice)
+    sh_lch = oklab_to_lch(sh_L, sh_a, sh_b)
+
+    # 36 fine 10-degree hue bins for accurate focal accent extraction
+    bins = [{"w": 0.0, "L": 0.0, "a": 0.0, "b": 0.0, "C": 0.0, "count": 0} for _ in range(36)]
+    vivid_count = 0
+    for (L, a, b), (_, C, h) in zip(labs, lchs):
+        if C < 0.032 or L < 0.11 or L > 0.94:
+            continue
+        if C >= 0.055:
+            vivid_count += 1
+        # Prefer mid-bright expressive pixels; mildly de-bias bright pale sky blue
+        l_weight = 1.0 - 0.48 * abs(L - 0.58)
+        sky_penalty = 0.42 if (205 <= h <= 255 and L > 0.70 and C < 0.13) else 1.0
+        w = (C ** 1.85) * max(0.22, l_weight) * sky_penalty
+        idx = int(h // 10.0) % 36
+        bins[idx]["w"] += w
+        bins[idx]["L"] += L * w
+        bins[idx]["a"] += a * w
+        bins[idx]["b"] += b * w
+        bins[idx]["C"] += C * w
+        bins[idx]["count"] += 1
+
+    # Smooth adjacent bins slightly (circular 3-tap kernel) for stable peak picking
+    smooth_w = [
+        0.2 * bins[(i - 1) % 36]["w"] + 0.6 * bins[i]["w"] + 0.2 * bins[(i + 1) % 36]["w"]
+        for i in range(36)
+    ]
+    order = sorted(
+        [i for i in range(36) if bins[i]["w"] > 0],
+        key=lambda i: smooth_w[i],
+        reverse=True,
+    )
+
+    accents = []
+    total_w = sum(bins[i]["w"] for i in order) or 1.0
+    for idx in order:
+        # Pool idx and immediate neighbors for clean average hue/chroma
+        cluster_w = 0.0
+        cL = ca = cb = cC = 0.0
+        cnt = 0
+        for d in (-1, 0, 1):
+            b = bins[(idx + d) % 36]
+            if b["w"] <= 0:
+                continue
+            mult = 1.0 if d == 0 else 0.5
+            cluster_w += b["w"] * mult
+            cL += b["L"] * mult
+            ca += b["a"] * mult
+            cb += b["b"] * mult
+            cC += b["C"] * mult
+            cnt += b["count"]
+        if cluster_w <= 0:
+            continue
+        avg_L = cL / cluster_w
+        avg_a = ca / cluster_w
+        avg_b = cb / cluster_w
+        _, _, avg_h = oklab_to_lch(avg_L, avg_a, avg_b)
+        avg_C = cC / cluster_w
+        if any(hue_diff(avg_h, ex["h"]) < 36.0 for ex in accents):
+            continue
+        accents.append({
+            "L": avg_L,
+            "C": avg_C,
+            "h": avg_h,
+            "share": bins[idx]["w"] / total_w,
+            "px_frac": cnt / n,
+        })
+        if len(accents) >= 3:
+            break
+
+    return {
+        "mono_ratio": mono_ratio,
+        "mean_chroma": mean_chroma,
+        "mean_ab": (mean_a, mean_b),
+        "vivid_frac": vivid_count / n,
+        "shadow_lch": sh_lch,
+        "accents": accents,
+    }
+
+
+# --- Palette Synthesis ------------------------------------------------------
+
+def build_terminal(
+    is_dark: bool,
+    primary_hex: str,
+    surf_hex: str,
+    fg_hex: str,
+    surf_h: float,
+    surf_c: float,
+    chroma_bias: float,
+) -> dict:
+    """Build harmonized, legible 16-color ANSI palette nudged toward wallpaper warmth/chroma."""
+    # Standard semantic ANSI hues in OKLCh
+    base_hues = {
+        "red": 24.0,
+        "green": 146.0,
+        "yellow": 86.0,
+        "blue": 246.0,
+        "magenta": 316.0,
+        "cyan": 192.0,
+    }
+    L_norm = 0.72 if is_dark else 0.48
+    L_bright = 0.81 if is_dark else 0.56
+    C_norm = clamp(0.115 * chroma_bias, 0.085, 0.145) if is_dark else clamp(0.125 * chroma_bias, 0.095, 0.155)
+    C_bright = min(C_norm + 0.022, 0.165)
+
+    normal = {
+        "black": oklch_to_hex(0.21 if is_dark else 0.22, surf_c, surf_h),
+        "white": oklch_to_hex(0.87 if is_dark else 0.85, min(surf_c, 0.008), surf_h),
+    }
+    bright = {
+        "black": oklch_to_hex(0.45 if is_dark else 0.44, surf_c, surf_h),
+        "white": oklch_to_hex(0.96, min(surf_c, 0.006), surf_h),
+    }
+    for k, h in base_hues.items():
+        if is_dark and k == "red":
+            # Keep terminal red rich crimson instead of chalky salmon-pink
+            normal[k] = oklch_to_hex(0.65, clamp(0.175 * chroma_bias, 0.145, 0.20), h)
+            bright[k] = oklch_to_hex(0.73, clamp(0.185 * chroma_bias, 0.155, 0.21), h)
+        else:
+            normal[k] = oklch_to_hex(L_norm, C_norm, h)
+            bright[k] = oklch_to_hex(L_bright, C_bright, h)
+
+    return {
+        "normal": normal,
+        "bright": bright,
+        "foreground": fg_hex,
+        "background": surf_hex,
+        "selection_fg": surf_hex if is_dark else "#ffffff",
+        "selection_bg": primary_hex,
+        "cursor_text": surf_hex if is_dark else "#ffffff",
+        "cursor": primary_hex,
+    }
+
+
+def synthesize_palette(dna: dict) -> tuple[dict, dict]:
+    accents = dna["accents"]
+    sh_L, sh_C, sh_h = dna["shadow_lch"]
+    distinct_vivid = [a for a in accents if a["C"] >= 0.065 and a["px_frac"] >= 0.004]
+
+    # Check if truly pure B&W (no color at all) -> classy Ink-* hues (NEVER Monochrome!)
+    is_pure_bw = (dna["mono_ratio"] >= 0.92 and not distinct_vivid) or not accents
+    if is_pure_bw:
+        _, mb = dna["mean_ab"]
+        if mb > 0.006:
+            # Warm sepia/parchment ink -> Ink-Kintsugi gold + sage + terracotta
+            p_h, p_c = 78.0, 0.115
+            s_h, s_c = 135.0, 0.065
+            t_h, t_c = 34.0, 0.110
+            surf_h, surf_c = 72.0, 0.009
+            tag = "bw-warm-kintsugi"
+        elif mb < -0.006:
+            # Cool ink -> Ink-Glacier ice + lavender + teal
+            p_h, p_c = 238.0, 0.095
+            s_h, s_c = 292.0, 0.075
+            t_h, t_c = 186.0, 0.085
+            surf_h, surf_c = 240.0, 0.011
+            tag = "bw-cool-glacier"
+        else:
+            # Pure obsidian ink -> Ink-Crimson rich crimson + gold + steel
+            p_h, p_c = 22.0, 0.185
+            s_h, s_c = 78.0, 0.095
+            t_h, t_c = 228.0, 0.080
+            surf_h, surf_c = 245.0, 0.006
+            tag = "bw-ink-crimson"
+    else:
+        tag = "faithful+"
+        # Primary: true #1 focal hue, preserving relative chroma personality
+        a0 = accents[0]
+        p_h = a0["h"]
+        # Reds peak in richness at higher OKLCh chroma (~0.195) and slightly lower lightness
+        red_factor = max(0.0, 1.0 - hue_diff(p_h, 22.0) / 28.0)
+        p_max_c = ACCENT_MAX_CHROMA + 0.025 * red_factor
+        p_min_c = ACCENT_MIN_CHROMA + 0.045 * red_factor
+        p_c = clamp(a0["C"] * (ACCENT_CHROMA_BOOST + 0.15 * red_factor), p_min_c, p_max_c)
+
+        # Secondary: true #2 focal hue if meaningfully present, else harmonious analogous companion
+        if len(accents) >= 2 and accents[1]["px_frac"] >= 0.008:
+            a1 = accents[1]
+            s_h = a1["h"]
+            s_red = max(0.0, 1.0 - hue_diff(s_h, 22.0) / 28.0)
+            s_c = clamp(a1["C"] * (ACCENT_CHROMA_BOOST * 0.95 + 0.12 * s_red), 0.078 + 0.03 * s_red, 0.155 + 0.03 * s_red)
+        else:
+            s_h = (p_h + 44.0) % 360.0
+            s_c = clamp(p_c * 0.78, 0.075, 0.135)
+
+        # Tertiary: true #3 focal hue if present, else balanced split complement
+        if len(accents) >= 3 and accents[2]["px_frac"] >= 0.006:
+            a2 = accents[2]
+            t_h = a2["h"]
+            t_red = max(0.0, 1.0 - hue_diff(t_h, 22.0) / 28.0)
+            t_c = clamp(a2["C"] * (0.95 + 0.12 * t_red), 0.075 + 0.03 * t_red, 0.150 + 0.03 * t_red)
+        else:
+            t_h = (p_h - 58.0) % 360.0 if hue_diff(p_h, s_h) < 90 else (p_h + 150.0) % 360.0
+            t_c = clamp(p_c * 0.76, 0.075, 0.135)
+
+        # Surface atmospheric tint: follow wallpaper's real shadows (or subtle primary hint if shadows are pure black)
+        if sh_C >= 0.014:
+            surf_h = sh_h
+            surf_c = min(sh_C * SURFACE_TINT_GAIN, SURFACE_MAX_CHROMA)
+        else:
+            surf_h = p_h
+            surf_c = min(p_c * 0.08, 0.011)
+
+    # Tune dark-mode lightness by hue so reds stay rich crimson (not pastel salmon)
+    # while blues/violets stay luminous and yellows stay golden.
+    def tune_dark_L(base_L: float, h: float, src_L: float | None = None) -> float:
+        l = base_L
+        red_w = max(0.0, 1.0 - hue_diff(h, 22.0) / 28.0)
+        if red_w > 0:
+            l -= 0.155 * red_w  # L ~0.585 for pure reds -> deep moody crimson closer to raw wallpaper red
+        elif 235 <= h <= 305:
+            l += 0.03
+        elif 75 <= h <= 135:
+            l += 0.02
+        if src_L is not None:
+            l += clamp((src_L - 0.56) * 0.12, -0.03, 0.04)
+        return clamp(l, 0.575, 0.83)
+
+    src_p_L = accents[0]["L"] if (accents and not is_pure_bw) else None
+    src_s_L = accents[1]["L"] if (len(accents) >= 2 and not is_pure_bw) else None
+    src_t_L = accents[2]["L"] if (len(accents) >= 3 and not is_pure_bw) else None
+
+    # --- DARK MODE ---
+    d_p_L = tune_dark_L(PRIMARY_DARK_L, p_h, src_p_L)
+    d_s_L = tune_dark_L(SECONDARY_DARK_L, s_h, src_s_L)
+    d_t_L = tune_dark_L(TERTIARY_DARK_L, t_h, src_t_L)
+
+    d_primary = oklch_to_hex(d_p_L, p_c, p_h)
+    d_on_primary = "#fff5f5" if d_p_L < 0.655 else oklch_to_hex(0.16, min(p_c * 0.35, 0.04), p_h)
+    d_secondary = oklch_to_hex(d_s_L, s_c, s_h)
+    d_on_secondary = "#fff5f5" if d_s_L < 0.655 else oklch_to_hex(0.16, min(s_c * 0.35, 0.04), s_h)
+    d_tertiary = oklch_to_hex(d_t_L, t_c, t_h)
+    d_on_tertiary = "#fff5f5" if d_t_L < 0.655 else oklch_to_hex(0.16, min(t_c * 0.35, 0.04), t_h)
+    d_error = oklch_to_hex(0.64, 0.190, 20.0)
+    d_on_error = "#fff5f5"
+
+    d_surface = oklch_to_hex(SURFACE_DARK_L, surf_c, surf_h)
+    d_on_surface = oklch_to_hex(0.935, min(surf_c * 0.45, 0.009), surf_h)
+    d_surface_container = oklch_to_hex(SURFACE_DARK_L + 0.048, min(surf_c * 1.15, SURFACE_MAX_CHROMA + 0.004), surf_h)
+    d_on_surface_variant = oklch_to_hex(0.73, min(surf_c * 0.85, 0.015), surf_h)
+    d_outline_variant = oklch_to_hex(SURFACE_DARK_L + 0.155, min(surf_c * 1.25, 0.026), surf_h)
+    d_hover = oklch_to_hex(SURFACE_DARK_L + 0.095, min(surf_c * 1.35 + 0.005, 0.030), p_h if surf_c < 0.008 else surf_h)
+    d_on_hover = oklch_to_hex(0.96, min(surf_c * 0.35, 0.007), surf_h)
+
+    chroma_bias = clamp(p_c / 0.125, 0.82, 1.18)
+
+    dark = {
+        "primary": d_primary,
+        "on_primary": d_on_primary,
+        "secondary": d_secondary,
+        "on_secondary": d_on_secondary,
+        "tertiary": d_tertiary,
+        "on_tertiary": d_on_tertiary,
+        "error": d_error,
+        "on_error": d_on_error,
+        "surface": d_surface,
+        "on_surface": d_on_surface,
+        "surface_container": d_surface_container,
+        "on_surface_variant": d_on_surface_variant,
+        "outline_variant": d_outline_variant,
+        "hover": d_hover,
+        "on_hover": d_on_hover,
+        "terminal": build_terminal(True, d_primary, d_surface, d_on_surface, surf_h, surf_c, chroma_bias),
+    }
+
+    # --- LIGHT MODE ---
+    l_primary = oklch_to_hex(0.49, clamp(p_c * 1.05, 0.10, 0.175), p_h)
+    l_secondary = oklch_to_hex(0.51, clamp(s_c * 1.0, 0.085, 0.15), s_h)
+    l_tertiary = oklch_to_hex(0.50, clamp(t_c * 1.0, 0.085, 0.15), t_h)
+    l_error = oklch_to_hex(0.50, 0.165, 22.0)
+    l_surface = oklch_to_hex(0.965, min(surf_c * 0.45, 0.010), surf_h)
+    l_on_surface = oklch_to_hex(0.20, min(surf_c * 0.6, 0.012), surf_h)
+    l_surface_container = oklch_to_hex(0.925, min(surf_c * 0.6, 0.013), surf_h)
+    l_on_surface_variant = oklch_to_hex(0.44, min(surf_c * 0.8, 0.016), surf_h)
+    l_outline_variant = oklch_to_hex(0.84, min(surf_c * 0.8, 0.018), surf_h)
+    l_hover = oklch_to_hex(0.885, min(surf_c * 0.9, 0.020), surf_h)
+
+    light = {
+        "primary": l_primary,
+        "on_primary": "#ffffff",
+        "secondary": l_secondary,
+        "on_secondary": "#ffffff",
+        "tertiary": l_tertiary,
+        "on_tertiary": "#ffffff",
+        "error": l_error,
+        "on_error": "#ffffff",
+        "surface": l_surface,
+        "on_surface": l_on_surface,
+        "surface_container": l_surface_container,
+        "on_surface_variant": l_on_surface_variant,
+        "outline_variant": l_outline_variant,
+        "hover": l_hover,
+        "on_hover": l_on_surface,
+        "terminal": build_terminal(False, l_primary, l_surface, l_on_surface, surf_h, surf_c, chroma_bias),
+    }
+
+    summary = {
+        "tag": tag,
+        "primary": d_primary,
+        "secondary": d_secondary,
+        "tertiary": d_tertiary,
+        "surface": d_surface,
+        "surface_container": d_surface_container,
+    }
+    return {"version": 2, "dark": dark, "light": light}, summary
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Generate tunable Faithful+ OKLab Noctalia v2 palette")
+    ap.add_argument("image", type=Path, help="Path to wallpaper image")
+    ap.add_argument("--dry-run", action="store_true", help="Print extracted colors without writing JSON")
+    ap.add_argument("--apply", action="store_true", help="Write palette and apply via noctalia msg")
+    args = ap.parse_args()
+
+    if not args.image.is_file():
+        print(f"rice-faithful-gen: file not found: {args.image}", file=sys.stderr)
+        return 1
+
+    dna = extract_color_dna(args.image)
+    palette, summary = synthesize_palette(dna)
+
+    if args.dry_run:
+        print(
+            f"{args.image.name:40s} [{summary['tag']:16s}] "
+            f"pri={summary['primary']} sec={summary['secondary']} ter={summary['tertiary']} "
+            f"surf={summary['surface']} cont={summary['surface_container']}"
+        )
+        return 0
+
+    PALETTE_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Atomic A/B ping-pong: guarantees Noctalia always sees a new palette name
+    # in a single IPC call (zero cache staleness, zero intermediate palette flash).
+    cur = subprocess.run(
+        ["noctalia", "msg", "color-scheme-get"],
+        capture_output=True, text=True, check=False
+    ).stdout.strip()
+    target_name = SLOT_B if cur == f"custom {SLOT_A}" else SLOT_A
+    out_path = PALETTE_DIR / f"{target_name}.json"
+
+    tmp = out_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(palette, indent=2) + "\n")
+    tmp.replace(out_path)
+
+    if args.apply:
+        import time
+
+        def luciole_has(hex_col: str) -> bool:
+            if not LUCIOLE_COLORS.is_file():
+                return False
+            return f'primary = "{hex_col}"' in LUCIOLE_COLORS.read_text(errors="ignore").lower()
+
+        expected = summary["primary"].lower()
+        subprocess.run(
+            ["noctalia", "msg", "color-scheme-set", "custom", target_name],
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        # Wait cleanly for Noctalia's single template batch (including papirus-icons)
+        # to flush ~/.config/luciole/colors.toml before downstream sync runs.
+        deadline = time.monotonic() + 4.0
+        while time.monotonic() < deadline:
+            if luciole_has(expected):
+                break
+            time.sleep(0.08)
+
+    print(
+        f"{target_name}: pri={summary['primary']} sec={summary['secondary']} "
+        f"ter={summary['tertiary']} surf={summary['surface']}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
